@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Natation EPS</title>
+<meta name="claude:search" content="Application partagée entre professeurs d'EPS pour le savoir-nager au collège : passation du test ASNS en 6e (diagnostic et fin de cycle), puis notation du cycle natation en couleurs. Les non-nageurs sont évalués sur le parcours et une grille de compétences aquatiques, les nageurs sur un 25 m crawl et dos chronométré avec barème filles/garçons et sur la qualité de nage. Bandeau bleu ciel, boutons orange en relief, pastilles rouge, jaune, vert et vert foncé.">
+<meta name="theme-color" content="#3aa6e0">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Même famille visuelle qu'Aptitudes EPS : bandeau ciel, encre marine, orange pour l'action ; Outfit + Inter */
+:root{color-scheme:light dark;--bg:light-dark(#f6f9fc,#0b1726);--card:light-dark(#fff,#12233a);--ink:light-dark(#10223a,#e8eef6);--mute:light-dark(#5b6b80,#9fb0c6);--line:light-dark(#dbe4ee,#24384f);--sky:#4fb3e8;--or:#ff7a1a;--hi:light-dark(#ffffffcc,#ffffff14);--sh2:0 2px 4px light-dark(#10223a10,#0005),0 10px 26px light-dark(#10223a16,#0007);
+--l1:#d9483b;--l2:#f0a020;--l3:#2e9d5b;--l4:#0b6b3a;--l1b:light-dark(#fde5e2,#4a1f1c);--l2b:light-dark(#fff1d6,#4a3714);--l3b:light-dark(#dff3e6,#173d28);--l4b:light-dark(#c9ead6,#0f3a22)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(1200px 500px at 85% -10%,light-dark(#dff0fb,#14304d),transparent 60%),var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{position:relative;background:linear-gradient(135deg,#6ccaf5 0%,#3aa6e0 55%,#2386c4 100%);color:#fff;padding:14px max(4vw,14px) 0;box-shadow:0 6px 20px #2386c440;overflow:hidden}
+.top::before{content:"";position:absolute;inset:auto -10% -40px -10%;height:120px;background:repeating-linear-gradient(90deg,transparent 0 46px,#ffffff2a 46px 49px);transform:perspective(300px) rotateX(55deg);transform-origin:bottom;pointer-events:none}
+.top::after{content:"";position:absolute;right:-60px;top:-80px;width:260px;height:260px;border-radius:50%;border:26px solid #ffffff1c;pointer-events:none}
+.top .row,.top nav{position:relative;z-index:1}
+.top .row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
+.top h1{display:flex;align-items:center;gap:12px;font-size:28px;font-weight:700;margin-right:auto;text-shadow:0 2px 6px #0b223840}
+.top h1 small{display:block;font:500 13px Inter,sans-serif;color:#eaf6ff}
+.top h1 img{flex:none;width:52px;height:52px;border-radius:16px;box-shadow:0 3px 0 #b84d06,0 8px 18px #0b223850}
+.top label{font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px}
+.top select,.top input{background:#fff;color:#0b2238;border:1px solid #ffffffaa;box-shadow:inset 0 2px 3px #10223a1f;border-radius:12px;padding:8px 10px;min-height:44px;font-size:16px}
+.badge{font-size:13px;background:#0b2238cc;color:#fff;border-radius:99px;padding:6px 12px;white-space:nowrap;box-shadow:inset 0 1px 0 #ffffff22,0 2px 6px #0b223840}
+.badge.wait{background:var(--or)}.badge.off{background:#d9483b}
+nav{display:flex;gap:4px;overflow-x:auto;margin-top:14px;scrollbar-width:none;background:#0b22382e;padding:5px;border-radius:16px 16px 0 0;box-shadow:inset 0 2px 4px #0b223830}
+nav button{flex:none;border:0;background:transparent;padding:11px 14px;border-radius:12px;font:600 15px Outfit,Inter,sans-serif;color:#fff;cursor:pointer;min-height:44px}
+nav button:hover{background:#ffffff26}
+nav button[aria-selected=true]{background:linear-gradient(180deg,#fff,#eef6fc);color:#10223a;box-shadow:0 3px 0 #1f78b2,0 6px 14px #0b223845;transform:translateY(-1px)}
+.demo{font-size:13px;color:var(--mute);padding:8px max(4vw,14px) 0;max-width:1240px;margin:0 auto}
+</style>
+<header class="top" id="top">
+  <div class="row">
+    <h1><img src="icon.svg" alt=""><span>Natation EPS<small id="etabLbl">Savoir nager en sécurité · cycle natation</small></span></h1>
+    <label>Année <select id="anSel"></select></label>
+    <label>Classe <select id="clSel"></select></label>
+    <input id="profIn" placeholder="Ton prénom" aria-label="Professeur" size="9">
+    <span class="badge" id="sync">…</span>
+  </div>
+  <nav id="nav" role="tablist"></nav>
+</header>
+<p class="demo" id="demoLine" hidden>Version de démonstration : élèves fictifs, données gardées dans ce navigateur, exports et impression désactivés. Sur Railway, tout se synchronise entre collègues.</p>
+
+<style>
+main{padding:14px max(4vw,14px) 70px;max-width:1240px;margin:0 auto}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+select,input[type=text],input[type=date],input[type=number],input[type=password],textarea,.inp{background:light-dark(#fbfdff,#0e1d31);border:1px solid var(--line);border-radius:12px;padding:9px 11px;min-height:44px;font-size:16px;box-shadow:inset 0 2px 4px light-dark(#10223a12,#0006)}
+select:focus,input:focus,textarea:focus{border-color:var(--sky);box-shadow:0 0 0 4px #4fb3e838;outline:none}
+:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+.btn{border:0;color:#fff;font-weight:600;border-radius:12px;padding:10px 16px;min-height:44px;cursor:pointer;background:linear-gradient(180deg,#ff9a4a 0%,#ff7a1a 55%,#f06a0c 100%);box-shadow:0 4px 0 #b84d06,0 8px 16px #ff7a1a40,inset 0 1px 0 #ffffff70;text-shadow:0 1px 1px #8a3a0480;transition:transform .08s,box-shadow .08s}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #b84d06}
+.btn:disabled{filter:grayscale(1);opacity:.5;cursor:default}
+.btn.ghost{background:linear-gradient(180deg,light-dark(#fff,#1d3555),light-dark(#eef3f8,#152a44));color:var(--ink);border:1px solid var(--line);box-shadow:0 3px 0 light-dark(#c9d5e2,#0a1626),inset 0 1px 0 var(--hi);text-shadow:none}
+.btn.ghost:active{transform:translateY(2px);box-shadow:0 1px 0 light-dark(#c9d5e2,#0a1626)}
+.btn.red{background:linear-gradient(180deg,#ec6a5c,#d9483b);box-shadow:0 4px 0 #9e2c22}
+.btn.sm{min-height:36px;padding:6px 11px;font-size:14px}
+.seg{display:inline-flex;gap:4px;padding:4px;border-radius:14px;background:light-dark(#e8eff6,#0e1d31);box-shadow:inset 0 2px 4px light-dark(#10223a14,#0006)}
+.seg button{border:0;background:transparent;border-radius:10px;padding:8px 13px;min-height:40px;font-weight:600;cursor:pointer;color:var(--mute)}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 2px 0 light-dark(#c9d5e2,#0a1626),0 3px 8px #10223a1a}
+.card{background:linear-gradient(180deg,var(--card),light-dark(#fbfdff,#10203a));border:1px solid light-dark(#e3eaf2,#24384f);border-radius:18px;padding:16px;box-shadow:var(--sh2);margin-bottom:14px}
+.card h2{font-size:22px;margin-bottom:6px}.card h3{font-size:18px;margin-bottom:8px}
+.hint{font-size:13px;color:var(--mute)}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;border-radius:99px;padding:4px 11px 4px 9px;white-space:nowrap}
+.pill::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.L1{background:var(--l1b);color:var(--l1)}.L2{background:var(--l2b);color:light-dark(#9a5c00,#f6c35a)}.L3{background:var(--l3b);color:var(--l3)}.L4{background:var(--l4);color:#fff}
+.L0{background:var(--line);color:var(--mute)}
+.empty{text-align:center;padding:30px 16px;color:var(--mute)}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:12px;font-size:15px;font-weight:600;opacity:0;transition:opacity .25s;pointer-events:none;z-index:30;max-width:92vw}
+.toast.on{opacity:1}
+</style>
+<main id="app"><p class="empty">Chargement…</p></main>
+
+<style>
+/* Grilles */
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:16px;box-shadow:var(--sh2)}
+table.g{border-collapse:separate;border-spacing:0;background:var(--card);min-width:100%;font-size:14px}
+table.g th{background:#10304e;color:#fff;padding:8px 4px;font-size:12px;font-weight:600;vertical-align:bottom;text-align:center;line-height:1.15}
+table.g th.k{cursor:pointer}table.g th b{display:block;font:700 15px Outfit,Inter,sans-serif}
+table.g th.grp{background:#1f78b2;font-size:13px}
+table.g td{border-bottom:1px solid var(--line);padding:3px;text-align:center}
+.nm{position:sticky;left:0;z-index:2;text-align:left!important;min-width:150px;max-width:210px}
+th.nm{z-index:3;padding:10px 12px!important}
+td.nm{background:var(--card);padding:6px 12px!important;font-weight:600;font-family:Outfit,Inter,sans-serif;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+td.nm small{font:600 11px Inter,sans-serif;color:var(--mute);margin-left:5px}
+tr.off td.nm{color:var(--mute)}tr.valid td.nm{background:var(--l3b)}
+.c{width:100%;min-width:52px;height:46px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--line);font-size:20px;font-weight:800;padding:0;cursor:pointer}
+.c.ok{background:var(--l3b);color:var(--l3);border-color:var(--l3)}.c.no{background:var(--l1b);color:var(--l1);border-color:var(--l1)}
+tr.off .c,tr.off .lv,tr.off .tin{opacity:.3}
+.lv{min-width:50px;height:44px;border-radius:10px;border:2px solid var(--line);background:var(--card);font-weight:800;font-size:14px;cursor:pointer;padding:0 6px;width:100%}
+.lv.L1{border-color:var(--l1);background:var(--l1b);color:var(--l1)}.lv.L2{border-color:var(--l2);background:var(--l2b);color:light-dark(#9a5c00,#f6c35a)}.lv.L3{border-color:var(--l3);background:var(--l3b);color:var(--l3)}.lv.L4{border-color:var(--l4);background:var(--l4);color:#fff}
+.lv.L0{background:var(--card);color:var(--line)}
+.bil{border-radius:10px;padding:5px 6px;text-align:center;min-width:96px;font-weight:700;font-size:13px}
+.bil b{display:block;font:700 15px Outfit,Inter,sans-serif}
+.bil span{font-size:10.5px;text-transform:uppercase;letter-spacing:.4px}
+.sub{font-size:11.5px;color:var(--mute)}
+.tiny{border:0;background:transparent;color:var(--l3);font-size:13px;font-weight:700;cursor:pointer;padding:2px 4px;min-height:28px}
+.ad{display:block;margin:0 auto 3px;border:1.5px solid var(--line);border-radius:8px;background:transparent;color:var(--mute);font-size:11px;font-weight:800;padding:4px 6px;min-height:32px;min-width:44px;cursor:pointer}
+.ad.on{background:#8896a0;border-color:#8896a0;color:#fff}
+.mv{border:0;background:transparent;color:var(--mute);font-size:12px;font-weight:700;cursor:pointer;min-height:30px;white-space:nowrap}
+.tin{width:76px;text-align:right;font:700 18px Outfit,Inter,sans-serif;padding:6px 8px!important;min-height:44px}
+.tin.bad{border-color:var(--l1)}
+.nt{border:1px solid var(--line);background:transparent;border-radius:8px;font-size:11px;font-weight:800;color:var(--mute);min-height:30px;min-width:34px;cursor:pointer;margin-top:3px}
+.nt.on{background:var(--l1);border-color:var(--l1);color:#fff}
+tr.sum td{background:var(--bg);font-size:13px;font-weight:800;padding:8px 2px;border:0}
+tr.sum td.nm{background:var(--bg);color:var(--mute)}
+.info{background:#10304e;color:#fff;border-radius:14px;padding:12px 16px;margin-bottom:12px;cursor:pointer;font-size:15px}
+.info ul{margin:6px 0 0;padding-left:0;list-style:none;display:grid;gap:4px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:13px;margin-bottom:10px}
+/* Sélecteur de niveau */
+.pop{position:absolute;z-index:25;display:flex;gap:6px;padding:8px;border-radius:16px;background:var(--card);border:1px solid var(--line);box-shadow:0 12px 30px #0b223840}
+.pop[hidden]{display:none}
+.pop button{min-width:52px;min-height:48px;border-radius:12px;border:0;font-weight:800;font-size:15px;cursor:pointer}
+.pop .x{background:var(--line);color:var(--mute)}
+/* Listes */
+.cls{display:flex;flex-wrap:wrap;gap:8px}
+.cls button{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:8px 12px;min-height:44px;font-weight:600;cursor:pointer}
+.cls button.on{background:#10304e;color:#fff;border-color:#10304e}
+.stl{display:grid;gap:6px}
+.sti{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 10px}
+.sx{display:flex;gap:4px}.sx button{min-width:40px;min-height:38px;border-radius:9px;border:1px solid var(--line);background:transparent;font-weight:700;cursor:pointer;color:var(--mute)}
+.sx button.on{background:#10304e;color:#fff;border-color:#10304e}
+.dist{display:flex;height:30px;border-radius:9px;overflow:hidden;background:var(--line);margin:8px 0}
+.dist i{display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:700;font-size:13px;overflow:hidden}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px}
+.bt{border-collapse:collapse;width:100%;font-size:14px}.bt th,.bt td{padding:6px;border-bottom:1px solid var(--line);text-align:left}
+.bt input{width:76px;min-height:40px;text-align:right}
+.comp{border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:10px;display:grid;gap:6px}
+.comp .r{display:grid;grid-template-columns:54px minmax(0,1fr);gap:6px;align-items:center}
+.comp input{width:100%}
+.etl{display:grid;gap:8px}
+.eti{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--card)}
+.eti b{margin-right:auto;font-family:Outfit,Inter,sans-serif;font-size:17px}
+/* Modale */
+.ov{position:fixed;inset:0;background:#0b223870;z-index:40;display:flex;align-items:center;justify-content:center;padding:16px}
+.mo{background:var(--card);border-radius:18px;padding:20px;width:100%;max-width:520px;box-shadow:0 20px 50px #0007}
+.mo h3{font-size:20px;margin-bottom:8px}.mo .act{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;justify-content:flex-end}
+/* Diplômes */
+.dip{background:#fff;border:3px solid #0A3D5C;border-radius:6px;padding:16px 20px;margin:0 auto 16px;max-width:760px;font-family:Georgia,'Times New Roman',serif;color:#12303F;break-inside:avoid}
+.dip>div{border:1px solid #0A3D5C;border-radius:3px;padding:16px 20px;text-align:center}
+.dip .e{font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#0E5178}
+.dip h4{font-size:26px;margin:8px 0 2px;color:#0A3D5C}
+.dip i{font-size:13px;color:#5D7B8A}
+.dip .ln{margin:13px auto;width:130px;height:5px;border-radius:3px;background:repeating-linear-gradient(90deg,#0A3D5C 0 14px,#93D9A9 14px 28px)}
+.dip .n{font-size:30px;font-weight:700;margin:6px 0;color:#0A3D5C}
+.dip .sig{display:flex;justify-content:space-between;align-items:flex-end;margin-top:24px;font-size:13px;text-align:left;gap:12px}
+.dip .sig div:not(:first-child){text-align:center}.dip .sig div:not(:first-child)::after{content:"";display:block;margin-top:36px;border-top:1px solid #5D7B8A;width:140px}
+@media print{
+ body{background:#fff}body *{visibility:hidden}
+ .zone-impression,.zone-impression *{visibility:visible}
+ .zone-impression{position:absolute;left:0;top:0;width:100%}
+ .dip{height:137mm;width:100%;max-width:none;margin:0 0 4mm;box-shadow:none}
+ .saut{break-after:page}
+ @page{size:A4 portrait;margin:8mm}
+}
+@media(max-width:640px){.top h1{font-size:23px}.top h1 img{width:42px;height:42px}}
+</style>
+<div id="modal"></div>
+<div class="pop" id="pop" hidden></div>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+/* ═════════ Référentiels ═════════ */
+const PARCOURS=[
+["p1","1","Chute arrière","À partir du bord de la piscine, entrer dans l'eau en chute arrière."],
+["p2","2","Déplac. 3,50 m","Se déplacer sur une distance de 3,50 m en direction d'un obstacle."],
+["p3","3","Immersion 1,50 m","Franchir en immersion complète l'obstacle sur une distance de 1,50 m."],
+["p4","4","20 m ventre","Se déplacer sur le ventre sur une distance de 20 mètres."],
+["p5","5","Surplace vertical 15 s","Au signal sonore (pendant les 20 m ventre), réaliser un surplace vertical pendant 15 secondes puis reprendre le déplacement."],
+["p6","6","Demi-tour ventre→dos","Faire demi-tour sans reprise d'appuis et passer d'une position ventrale à une position dorsale."],
+["p7","7","20 m dos","Se déplacer sur le dos sur une distance de 20 mètres."],
+["p8","8","Surplace dorsal 15 s","Au signal sonore (pendant les 20 m dos), réaliser un surplace en position horizontale dorsale pendant 15 secondes, puis reprendre le déplacement."],
+["p9","9","2e immersion","Se retourner sur le ventre pour franchir à nouveau l'obstacle en immersion complète."],
+["p10","10","Retour départ","Se déplacer sur le ventre pour revenir au point de départ."],
+["p11","11","Ancrage final","S'ancrer de manière sécurisée sur un élément fixe et stable."],
+["p12","★","Continuité","Parcours réalisé en continuité, sans reprise d'appuis au bord du bassin et sans lunettes."]
+].map(([id,num,short,full])=>({id,num,short,full}));
+const N=PARCOURS.length;
+const LV={1:{c:'R',l:'Non maîtrisé',bg:'#d9483b',fg:'#fff'},2:{c:'J',l:'Fragile',bg:'#f0a020',fg:'#3d2600'},3:{c:'V',l:'Maîtrisé',bg:'#2e9d5b',fg:'#fff'},4:{c:'V+',l:'Dépassé',bg:'#0b6b3a',fg:'#fff'}};
+const QUAL=[['eq','Équilibre','Éq.'],['resp','Respiration','Resp.'],['prop','Propulsion','Prop.']];
+const NAGES=[['crawl','Crawl'],['dos','Dos']];
+const DEF={
+ bareme:{crawl:{F:[22,27,34],G:[20,25,32]},dos:{F:[25,30,37],G:[23,28,35]}},
+ qualite:true,poidsPerf:50,poidsAsns:50,
+ comps:[
+  {id:'c1',nom:"Entrer dans l'eau",niv:["Entre par l'échelle, avec appuis","Saute pieds en avant avec aide ou hésitation","Saute seul en grande profondeur","Chute arrière sans appréhension"]},
+  {id:'c2',nom:"S'immerger",niv:["Refuse de mettre la tête sous l'eau","Immerge la tête brièvement","Passe sous un obstacle en immersion complète","Va chercher un objet au fond du grand bain"]},
+  {id:'c3',nom:"Flotter",niv:["Ne flotte pas sans appui","Flotte quelques secondes avec aide","Étoile ventrale et dorsale 5 s","Flotte, se laisse glisser et se redresse seul"]},
+  {id:'c4',nom:"Se maintenir",niv:["S'accroche au bord dès qu'il a pied","Surplace bref avec matériel","Surplace vertical 15 s","Surplace 15 s puis repart sans appui"]},
+  {id:'c5',nom:"Se déplacer",niv:["Moins de 5 m sans appui","5 à 10 m ventral","15 m ventral sans appui","25 m ventral et dorsal enchaînés"]}
+ ],
+ diplome:{lieu:'',date:''},dates:{}
+};
+
+/* ═════════ Outils ═════════ */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const clone=o=>JSON.parse(JSON.stringify(o));
+const slug=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'-').slice(0,40)||'x';
+const mean=a=>{a=a.filter(x=>x!=null);return a.length?a.reduce((s,x)=>s+x,0)/a.length:null};
+const toLv=x=>x==null?null:Math.min(4,Math.max(1,Math.round(x)));
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+function deepSet(o,p,v){let x=o;for(let i=0;i<p.length-1;i++){if(!x[p[i]]||typeof x[p[i]]!=='object'||Array.isArray(x[p[i]]))x[p[i]]={};x=x[p[i]]}if(v==null)delete x[p[p.length-1]];else x[p[p.length-1]]=clone(v)}
+const getP=(o,p)=>p.reduce((x,k)=>x==null?undefined:x[k],o);
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),3200)}
+const today=()=>new Date().toLocaleDateString('fr-FR');
+function parseT(v){v=String(v||'').trim().replace(',','.');if(!v)return null;if(/^nt$/i.test(v))return'NT';
+ let m=v.match(/^(\d+)\s*[:'’]\s*(\d{1,2}(?:\.\d+)?)"?$/);if(m)return Math.round((+m[1]*60+ +m[2])*100)/100;
+ m=v.match(/^\d+(?:\.\d+)?$/);if(m){const n=+v;return n>0&&n<600?Math.round(n*100)/100:undefined}return undefined}
+const fmtT=t=>t==null?'':t==='NT'?'NT':t>=60?`${Math.floor(t/60)}:${String((t%60).toFixed(1)).padStart(4,'0')}`.replace('.',','):String(t).replace('.',',');
+
+/* ═════════ État ═════════ */
+const S={mode:null,code:ls.get('nat-code',''),etabSel:ls.get('nat-etab',''),admin:false,etab:null,eleves:{},cfgSrv:{},cfg:clone(DEF),queue:[],cursor:0,
+ tab:ls.get('nat-tab','cycle'),annee:'',classe:ls.get('nat-classe',''),phase:'debut',grp:'NN',info:null,src:'fin',prof:ls.get('nat-prof',''),sync:'',adminList:null};
+const cacheKey=()=>'nat-cache-'+(S.mode==='demo'?'demo':(S.etab&&S.etab.id));
+const qKey=()=>'nat-queue-'+(S.mode==='demo'?'demo':(S.etab&&S.etab.id));
+function rebuildCfg(){const c=clone(DEF),s=clone(S.cfgSrv||{});S.queue.filter(o=>o.k==='cfg').forEach(o=>deepSet(s,o.p,o.v));
+ Object.assign(c,s);c.bareme={crawl:{...DEF.bareme.crawl,...((s.bareme||{}).crawl||{})},dos:{...DEF.bareme.dos,...((s.bareme||{}).dos||{})}};
+ c.diplome={...DEF.diplome,...(s.diplome||{})};c.dates=s.dates||{};if(!Array.isArray(c.comps)||!c.comps.length)c.comps=clone(DEF.comps);S.cfg=c}
+function applyLocal(o){
+ if(o.k==='up'){const e=S.eleves[o.e.id]||{data:{}};S.eleves[o.e.id]={...e,...o.e,deleted:false}}
+ else if(o.k==='del'){if(S.eleves[o.id])S.eleves[o.id].deleted=true}
+ else if(o.k==='set'){const e=S.eleves[o.id];if(e){e.data=e.data||{};deepSet(e.data,o.p,o.v)}}
+ else if(o.k==='cfg'){rebuildCfg()}
+}
+function saveCache(){ls.set(cacheKey(),{eleves:S.eleves,cfg:S.cfgSrv,cursor:S.cursor});ls.set(qKey(),S.queue)}
+function op(o){
+ if(S.mode==='demo'){if(o.k==='cfg')deepSet(S.cfgSrv,o.p,o.v);else applyLocal(o);rebuildCfg();saveCache();return}
+ S.queue.push(o);applyLocal(o);if(o.k==='cfg')rebuildCfg();saveCache();setSync();clearTimeout(flushT);flushT=setTimeout(flush,350)}
+const setD=(id,p,v)=>op({k:'set',id,p,v});
+const setCfg=(p,v)=>op({k:'cfg',p,v});
+
+/* ═════════ Réseau ═════════ */
+let flushT,pollT,busy=false,online=true;
+async function call(path,opt={}){const h={'Content-Type':'application/json','X-Code':S.code};if(S.admin&&S.etabSel)h['X-Etab']=S.etabSel;
+ const r=await fetch(path,{...opt,headers:{...h,...(opt.headers||{})}});
+ let j=null;try{j=await r.json()}catch(e){}
+ if(r.status===401){logout('Code refusé. Reconnecte-toi.');throw new Error('401')}
+ if(!r.ok)throw Object.assign(new Error((j&&j.erreur)||('Erreur '+r.status)),{status:r.status});
+ return j}
+async function flush(){if(S.mode!=='server'||busy||!S.queue.length)return;busy=true;const batch=S.queue.slice(0,400);
+ try{await call('api/ops',{method:'POST',body:JSON.stringify({ops:batch,prof:S.prof})});S.queue.splice(0,batch.length);online=true;saveCache();busy=false;
+  if(S.queue.length)return flush();await pull()}
+ catch(e){busy=false;if(e.message!=='401'){online=false;clearTimeout(flushT);flushT=setTimeout(flush,10000)}}
+ setSync()}
+async function pull(){if(S.mode!=='server'||!S.etab)return;
+ try{const j=await call('api/etat?since='+S.cursor);online=true;
+  for(const e of j.eleves){if(e.deleted&&!S.eleves[e.id])continue;S.eleves[e.id]=e}
+  if(j.settings)S.cfgSrv=j.settings;
+  S.queue.filter(o=>o.k!=='cfg').forEach(applyLocal); // les modifs pas encore envoyées restent prioritaires
+  rebuildCfg();S.cursor=j.now;saveCache();
+  if(j.eleves.length||j.settings)softRender()}
+ catch(e){if(e.message!=='401')online=false}
+ setSync()}
+function setSync(){const b=$('#sync');if(!b)return;let t,c='';
+ if(S.mode==='demo'){t='Démo : données locales'}
+ else if(!online){t=`Hors ligne${S.queue.length?` · ${S.queue.length} en attente`:''}`;c='off'}
+ else if(S.queue.length){t=`Envoi… ${S.queue.length}`;c='wait'}
+ else t='✓ Synchronisé';
+ b.textContent=t;b.className='badge '+c}
+function startPoll(){clearInterval(pollT);pollT=setInterval(()=>{if(document.visibilityState==='visible'){flush();if(!busy)pull()}},8000)}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){flush();pull()}});
+window.addEventListener('online',()=>{flush();pull()});
+
+/* ═════════ Démarrage ═════════ */
+async function boot(){
+ let srv=false;try{const r=await fetch('api/sante',{cache:'no-store'});const j=await r.json();srv=j&&j.app==='natation-eps'}catch(e){}
+ S.mode=srv?'server':'demo';$('#demoLine').hidden=srv;$('#profIn').value=S.prof;
+ if(S.mode==='demo'){S.etab={id:'demo',nom:'Collège Gabriel Païta (démo)',calendrier:'nc'};const c=ls.get(cacheKey(),null);
+  if(c){S.eleves=c.eleves||{};S.cfgSrv=c.cfg||{}}else seedDemo();rebuildCfg();ready();return}
+ if(!S.code)return loginScreen();
+ try{const m=await call('api/moi');S.admin=m.admin;
+  if(m.admin&&!m.etab){S.etabSel='';ls.set('nat-etab','');return adminScreen()}
+  S.etab=m.etab}catch(e){if(e.message!=='401')loginScreen('Serveur injoignable : '+e.message);return}
+ const c=ls.get(cacheKey(),null);if(c){S.eleves=c.eleves||{};S.cfgSrv=c.cfg||{};S.cursor=c.cursor||0}
+ S.queue=ls.get(qKey(),[]);rebuildCfg();ready();await flush();await pull();startPoll()}
+function ready(){$('#top').hidden=false;$('#etabLbl').textContent=S.etab.nom;years();render()}
+function logout(msg){S.code='';ls.set('nat-code','');S.etabSel='';ls.set('nat-etab','');clearInterval(pollT);loginScreen(msg)}
+
+function loginScreen(msg){$('#nav').innerHTML='';$('#etabLbl').textContent='Savoir nager en sécurité · cycle natation';$('#sync').textContent='Non connecté';
+ $('#app').innerHTML=`<div class="card" style="max-width:460px;margin:30px auto"><h2>Connexion</h2>
+ <p class="hint">Entre le code de ton établissement, donné par ton coordonnateur. Tes collègues utilisent le même.</p>
+ <form id="loginF"><input type="password" id="codeIn" class="inp" style="width:100%;margin:8px 0" placeholder="Code d'accès" autocomplete="current-password">
+ ${msg?`<p style="color:var(--l1);font-weight:600;margin:4px 0">${esc(msg)}</p>`:''}<button class="btn" style="width:100%">Entrer</button></form></div>`;
+ $('#loginF').onsubmit=e=>{e.preventDefault();const v=$('#codeIn').value.trim();if(!v)return;S.code=v;ls.set('nat-code',v);boot()}}
+
+async function adminScreen(){$('#nav').innerHTML='';$('#etabLbl').textContent='Administration';$('#sync').textContent='Administrateur';
+ let list=[];try{list=await call('api/admin/etabs')}catch(e){toast(e.message)}
+ $('#app').innerHTML=`<div class="card"><h2>Établissements</h2><p class="hint">Chaque établissement a son code et ne voit que ses élèves.</p>
+ <div class="etl">${list.map(e=>`<div class="eti"><b>${esc(e.nom)}</b><span class="hint">${e.calendrier==='metro'?'Métropole':'Nouvelle-Calédonie'} · ${e.eleves} élève${e.eleves>1?'s':''}</span>
+ <button class="btn sm" data-a="adOpen" data-v="${esc(e.id)}">Ouvrir</button><button class="btn ghost sm" data-a="adCode" data-v="${esc(e.id)}">Nouveau code</button><button class="btn ghost sm" data-a="adDel" data-v="${esc(e.id)}" data-n="${esc(e.nom)}">Supprimer</button></div>`).join('')||'<p class="hint">Aucun établissement.</p>'}</div></div>
+ <div class="card"><h3>Créer un établissement</h3><form id="adF" class="bar"><input id="adNom" class="inp" placeholder="Nom (ex. Collège Théodore Rancy)" style="flex:2 1 240px">
+ <input id="adCodeIn" class="inp" placeholder="Code de l'équipe (8 caractères mini)" style="flex:1 1 200px"><select id="adCal"><option value="nc">Nouvelle-Calédonie</option><option value="metro">Métropole</option></select>
+ <button class="btn">Créer</button></form></div><p><button class="btn ghost" data-a="logout">Se déconnecter</button></p>`;
+ $('#adF').onsubmit=async e=>{e.preventDefault();try{await call('api/admin/creer',{method:'POST',body:JSON.stringify({nom:$('#adNom').value,code:$('#adCodeIn').value,calendrier:$('#adCal').value})});toast('Établissement créé');adminScreen()}catch(x){toast(x.message)}}}
+
+/* ═════════ Années et classes ═════════ */
+function defYear(){const d=new Date(),y=d.getFullYear(),m=d.getMonth();
+ return S.etab&&S.etab.calendrier==='metro'?(m>=7?`${y}-${y+1}`:`${y-1}-${y}`):String(m>=11?y+1:y)}
+function years(){const set=new Set(alive().map(e=>e.annee));const d=defYear();set.add(d);
+ if(S.etab.calendrier==='metro'){const y=+d.slice(0,4);set.add(`${y+1}-${y+2}`)}else set.add(String(+d+1));
+ const ys=[...set].sort().reverse();if(!S.annee||!ys.includes(S.annee))S.annee=ls.get('nat-annee-'+S.etab.id,d);if(!ys.includes(S.annee))S.annee=d;
+ $('#anSel').innerHTML=ys.map(y=>`<option ${y===S.annee?'selected':''}>${esc(y)}</option>`).join('')}
+const alive=()=>Object.values(S.eleves).filter(e=>!e.deleted);
+const classes=()=>[...new Set(alive().filter(e=>e.annee===S.annee).map(e=>e.classe))].sort((a,b)=>a.localeCompare(b,'fr',{numeric:true}));
+const eleves=(cl=S.classe)=>alive().filter(e=>e.annee===S.annee&&e.classe===cl).sort((a,b)=>(a.nom+' '+a.prenom).localeCompare(b.nom+' '+b.prenom,'fr'));
+const fullName=e=>`${e.nom}${e.prenom?' '+e.prenom:''}`;
+function syncClassSel(){const cs=classes();if(!cs.includes(S.classe))S.classe=cs[0]||'';
+ $('#clSel').innerHTML=cs.length?cs.map(c=>`<option ${c===S.classe?'selected':''}>${esc(c)}</option>`).join(''):'<option value="">—</option>'}
+
+/* ═════════ Calculs ═════════ */
+const D=e=>e.data||{};
+const lvlCount=ok=>ok>=N-1?4:ok/N>=.75?3:ok/N>=.5?2:1;
+function asns(e,ph){const r=(D(e).asns||{})[ph]||{},st=(D(e).st||{})[ph]||null;const ok=PARCOURS.filter(s=>r[s.id]==='ok').length,done=PARCOURS.filter(s=>r[s.id]).length;
+ return{r,st,ok,done,valid:!st&&ok===N,lv:done?lvlCount(ok):null}}
+const grp=e=>D(e).grp||(asns(e,'debut').valid?'N':'NN');
+function perf(e,nage){const t=(D(e)[nage]||{}).t;if(t==null)return null;if(t==='NT')return 1;const b=(S.cfg.bareme[nage]||{})[e.sexe];if(!b)return null;
+ return t<=b[0]?4:t<=b[1]?3:t<=b[2]?2:1}
+const qual=(e,nage)=>{if(!S.cfg.qualite)return null;const q=D(e)[nage]||{};return mean(QUAL.map(([k])=>q[k]??null))};
+function bilanN(e){const p=mean(NAGES.map(([n])=>perf(e,n))),q=mean(NAGES.map(([n])=>qual(e,n))),w=S.cfg.poidsPerf/100;
+ const g=p==null?q:q==null?p:p*w+q*(1-w);return{p,q,g:toLv(g)}}
+function bilanNN(e){const a=asns(e,'fin').lv,c=mean(S.cfg.comps.map(k=>(D(e).comp||{})[k.id]??null)),w=S.cfg.poidsAsns/100;
+ const g=a==null?c:c==null?a:a*w+c*(1-w);return{a,c,g:toLv(g)}}
+const bilan=e=>grp(e)==='N'?bilanN(e):bilanNN(e);
+const pill=(lv,txt)=>lv?`<span class="pill L${lv}">${esc(txt||LV[lv].l)}</span>`:`<span class="pill L0">${esc(txt||'—')}</span>`;
+const chip=(lv)=>lv?`<b>${LV[lv].c}</b>`:'·';
+
+/* ═════════ Rendu ═════════ */
+const TABS=[['classe','Classes'],['asns','Test ASNS'],['cycle','Cycle natation'],['bilan','Bilan'],['diplomes','Diplômes'],['reglages','Réglages']];
+let renderLater=false;
+function softRender(){const a=document.activeElement;if(a&&a.closest&&a.closest('#app')&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)){renderLater=true;return}render()}
+document.addEventListener('focusout',()=>setTimeout(()=>{if(renderLater){renderLater=false;softRender()}},50));
+function render(){
+ if(!S.etab)return;syncClassSel();setSync();
+ $('#nav').innerHTML=TABS.map(([k,l])=>`<button role="tab" aria-selected="${S.tab===k}" data-a="tab" data-v="${k}">${l}</button>`).join('')+(S.admin?'<button data-a="adBack">Établissements</button>':'');
+ const tw=$('#tw'),sx=tw?tw.scrollLeft:0;
+ const v={classe:vClasse,asns:vAsns,cycle:vCycle,bilan:vBilan,diplomes:vDip,reglages:vCfg}[S.tab]||vClasse;
+ $('#app').innerHTML=(S.tab!=='classe'&&S.tab!=='reglages'&&!S.classe)?`<div class="card empty">Aucune classe pour ${esc(S.annee)}. Commence par l'onglet <b>Classes</b> pour importer tes élèves.<p><button class="btn" data-a="tab" data-v="classe">Importer une classe</button></p></div>`:v();
+ const t2=$('#tw');if(t2)t2.scrollLeft=sx}
+
+/* ── Classes ── */
+let imp={txt:'',cl:''};
+function parseImport(txt,defCl){const lines=txt.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);if(!lines.length)return[];
+ const sep=[';','\t',','].find(s=>lines[0].includes(s));const out=[];
+ const sx=v=>{v=String(v||'').trim().toUpperCase();return v.startsWith('F')?'F':(v.startsWith('G')||v.startsWith('M')||v==='H')?'G':''};
+ if(sep){const h=lines[0].split(sep).map(x=>x.replace(/"/g,'').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''));
+  const ix=k=>h.findIndex(x=>x===k||x.startsWith(k));const iN=ix('nom'),iP=ix('prenom'),iC=ix('classe'),iS=h.findIndex(x=>x==='sexe'||x==='genre'||x==='s');
+  if(iN>=0){for(const l of lines.slice(1)){const c=l.split(sep).map(x=>x.replace(/^"|"$/g,'').trim());let nom=c[iN]||'',pr=iP>=0?c[iP]||'':'';
+   if(iP<0&&nom.includes(' ')){const m=nom.match(/^([A-ZÀ-ÖØ-Þ' -]+?)\s+([A-ZÀ-ÖØ-Þ][a-zà-öø-ÿ].*)$/);if(m){nom=m[1];pr=m[2]}}
+   if(nom)out.push({classe:(iC>=0&&c[iC])||defCl,nom:nom.trim(),prenom:pr.trim(),sexe:iS>=0?sx(c[iS]):''})}return out}}
+ for(let l of lines){l=l.replace(/[\t;,]+/g,' ').replace(/^\s*\d+[\s.)-]+(?=\D)/,'').replace(/\s+/g,' ').trim();let t=l.split(' '),cl=defCl,s='';
+  if(t.length>2&&/^\d/.test(t[0])&&/^\d+(e|eme|ème)?\s?[A-Za-z0-9]*$/i.test(t[0])){cl=t.shift()}
+  if(t.length>1&&/^\d+([.,]\d+)?$/.test(t[t.length-1]))t.pop();
+  if(t.length>1&&/^[FGMfgm]$/.test(t[t.length-1]))s=sx(t.pop());
+  const up=[];while(t.length&&t[0]===t[0].toUpperCase()&&/[A-ZÀ-Þ]/.test(t[0]))up.push(t.shift());
+  const nom=up.length?up.join(' '):t.shift()||'';if(nom)out.push({classe:cl,nom,prenom:t.join(' '),sexe:s})}
+ return out}
+function vClasse(){const cs=classes(),list=eleves(),parsed=parseImport(imp.txt,imp.cl.trim()||S.classe);
+ const nf=list.filter(e=>!e.sexe).length;
+ return`<div class="card"><h2>Classes ${esc(S.annee)}</h2>${cs.length?`<div class="cls">${cs.map(c=>`<button class="${c===S.classe?'on':''}" data-a="cl" data-v="${esc(c)}">${esc(c)} <span class="hint">· ${eleves(c).length}</span></button>`).join('')}</div>`:'<p class="hint">Aucune classe pour cette année.</p>'}</div>
+ <div class="grid2"><div class="card"><h3>Importer des élèves</h3>
+ <p class="hint">Colle une liste ou charge un CSV. Formats reconnus : export Pronote, export CSV d'Aptitudes EPS (Classe ; Nom ; Prénom ; Sexe), lignes « 6A DUPONT Léa F » des cartes QR, ou simplement « DUPONT Léa ».</p>
+ <input id="impCl" class="inp" style="width:100%;margin:6px 0" placeholder="Classe si la liste ne la donne pas (ex. 6e A)" value="${esc(imp.cl)}">
+ <textarea id="impTx" rows="8" style="width:100%" placeholder="DUPONT Léa F&#10;MARTIN Hugo G">${esc(imp.txt)}</textarea>
+ <div class="bar" style="margin-top:10px"><label class="btn ghost" style="display:inline-flex;align-items:center">Charger un CSV<input type="file" id="impF" accept=".csv,.txt,text/csv" hidden></label>
+ <button class="btn" data-a="import" ${parsed.length?'':'disabled'}>Importer ${parsed.length} élève${parsed.length>1?'s':''}</button></div>
+ ${parsed.length?`<p class="hint">Aperçu : ${parsed.slice(0,3).map(p=>esc(`${p.classe||'?'} · ${p.nom} ${p.prenom} ${p.sexe}`)).join(' — ')}${parsed.length>3?'…':''}${parsed.some(p=>!p.classe)?'<br><b style="color:var(--l1)">Indique la classe ci-dessus.</b>':''}</p>`:''}</div>
+ <div class="card"><h3>${S.classe?esc(S.classe)+` · ${list.length} élèves`:'Élèves'}</h3>
+ ${nf?`<p class="hint" style="color:var(--l1)">${nf} élève${nf>1?'s':''} sans sexe : indispensable pour le barème du 25 m.</p>`:''}
+ <div class="stl">${list.map(e=>`<div class="sti"><span style="font-weight:600">${esc(fullName(e))}</span><div class="sx">${['F','G'].map(x=>`<button class="${e.sexe===x?'on':''}" data-a="sexe" data-s="${esc(e.id)}" data-v="${x}">${x}</button>`).join('')}</div>
+ <button class="mv" data-a="rmEl" data-s="${esc(e.id)}" aria-label="Retirer ${esc(fullName(e))}">⌫</button></div>`).join('')||'<p class="hint">Importe une liste pour commencer.</p>'}</div>
+ ${list.length?`<p><button class="btn ghost sm" data-a="rmCl">Supprimer la classe ${esc(S.classe)}…</button></p>`:''}</div></div>`}
+
+/* ── Test ASNS ── */
+function vAsns(){const P=S.phase,list=eleves(),dk=slug(S.annee+'_'+S.classe);
+ const ev=list.filter(e=>!asns(e,P).st);
+ const rows=list.map(e=>{const a=asns(e,P),dg=P==='fin'?asns(e,'debut'):null,off=!!a.st;
+  return`<tr class="${off?'off':a.valid?'valid':''}"><td class="nm">${esc(fullName(e))}${a.valid?' <span class="pill L3" style="font-size:11px">ASNS ✓</span>':''}${off?` <small>${a.st==='absent'?'ABSENT':'DISPENSÉ'}</small>`:''}</td>
+  ${PARCOURS.map(s=>{const v=a.r[s.id];return`<td><button class="c ${v||''}" data-a="cell" data-s="${esc(e.id)}" data-p="${s.id}" aria-label="${esc(fullName(e))} – ${esc(s.short)}">${v==='ok'?'✓':v==='no'?'✗':'·'}</button></td>`}).join('')}
+  <td>${off?`<div class="bil L0">${a.st==='absent'?'Absent':'Dispensé'}</div>`:`<div class="bil L${a.lv||0}"><b>${a.ok}/${N}</b><span>${a.lv?LV[a.lv].l:'à évaluer'}</span></div>`}
+  ${dg?`<div class="sub">Diag : ${dg.st?dg.st:`${dg.ok}/${N}${a.ok>dg.ok?` (+${a.ok-dg.ok})`:''}`}</div>`:''}${off?'':`<button class="tiny" data-a="allok" data-s="${esc(e.id)}">tout ✓</button>`}</td>
+  <td><button class="ad ${off?'on':''}" data-a="st" data-s="${esc(e.id)}" data-v="${P}">${a.st==='absent'?'ABS':a.st==='dispense'?'DISP':'A/D'}</button></td></tr>`}).join('');
+ const sum=PARCOURS.map(s=>{const done=ev.filter(e=>asns(e,P).r[s.id]).length;if(!done)return'<td>—</td>';const p=Math.round(ev.filter(e=>asns(e,P).r[s.id]==='ok').length/ev.length*100);
+  return`<td style="color:${p>=70?'var(--l3)':p>=40?'#c07a00':'var(--l1)'}">${p}%</td>`}).join('');
+ const nv=list.filter(e=>asns(e,P).valid).length;
+ return`<div class="bar"><div class="seg">${[['debut','Éval. diagnostique'],['fin','Fin de cycle']].map(([k,l])=>`<button class="${P===k?'on':''}" data-a="phase" data-v="${k}">${l}</button>`).join('')}</div>
+ <label class="hint" style="display:flex;gap:6px;align-items:center">Date <input type="date" id="evDate" data-k="${dk}" value="${esc(((S.cfg.dates||{})[dk]||{})[P]||'')}"></label>
+ <span class="hint" style="margin-left:auto">${nv} validé${nv>1?'s':''} sur ${list.length} · appuie sur un numéro d'étape pour son intitulé</span></div>
+ ${S.info?`<div class="info" data-a="info" data-v="">${S.info}</div>`:''}
+ <div class="tw" id="tw"><table class="g"><thead><tr><th class="nm">Élève (${list.length})</th>${PARCOURS.map(s=>`<th class="k" data-a="info" data-v="${s.id}"><b>${s.num}</b>${esc(s.short)}</th>`).join('')}<th>Bilan</th><th></th></tr></thead>
+ <tbody>${rows}<tr class="sum"><td class="nm">% réussite</td>${sum}<td colspan="2"></td></tr></tbody></table></div>
+ <p class="hint">Une case : ✓ réussi → ✗ non réussi → vide. Niveaux : 0–5 non maîtrisé · 6–8 fragile · 9–10 maîtrisé · 11–12 dépassé. A/D : absent puis dispensé, exclus des %. Les élèves à 12/12 au diagnostic passent automatiquement dans le groupe nageurs.</p>`}
+
+/* ── Cycle ── */
+function vCycle(){const list=eleves(),nn=list.filter(e=>grp(e)==='NN'),nb=list.filter(e=>grp(e)==='N'),G=S.grp,Q=S.cfg.qualite;
+ const lvBtn=(e,p,v,title)=>`<button class="lv L${v||0}" data-a="lv" data-s="${esc(e.id)}" data-p="${p.join('.')}" title="${esc(title)}">${chip(v)}</button>`;
+ const tail=e=>{const st=(D(e).st||{}).cycle,b=bilan(e);
+  return`<td id="bl-${esc(e.id)}">${bilCell(e)}</td>
+  <td><button class="ad ${st?'on':''}" data-a="st" data-s="${esc(e.id)}" data-v="cycle">${st==='absent'?'ABS':st==='dispense'?'DISP':'A/D'}</button><button class="mv" data-a="grp" data-s="${esc(e.id)}">${grp(e)==='N'?'→ non-nag.':'→ nageurs'}</button></td>`};
+ let head,rows;
+ if(G==='NN'){head=`<tr><th class="nm">Non-nageurs (${nn.length})</th><th>Parcours ASNS<br>fin de cycle</th>${S.cfg.comps.map(c=>`<th class="k" data-a="cinfo" data-v="${esc(c.id)}">${esc(c.nom)}</th>`).join('')}<th>Bilan</th><th></th></tr>`;
+  rows=nn.map(e=>{const a=asns(e,'fin'),d=asns(e,'debut'),st=(D(e).st||{}).cycle;
+   return`<tr class="${st?'off':''}"><td class="nm">${esc(fullName(e))}</td><td>${a.done?pill(a.lv,`${a.ok}/12`):`<button class="mv" data-a="goAsns">à passer</button>`}<div class="sub">diag ${d.done?d.ok+'/12':'—'}</div></td>
+   ${S.cfg.comps.map(c=>`<td>${lvBtn(e,['comp',c.id],(D(e).comp||{})[c.id],c.nom)}</td>`).join('')}${tail(e)}</tr>`}).join('')}
+ else{head=`<tr><th class="nm" rowspan="2">Nageurs (${nb.length})</th>${NAGES.map(([,l])=>`<th class="grp" colspan="${Q?5:2}">${l} 25 m</th>`).join('')}<th rowspan="2">Bilan</th><th rowspan="2"></th></tr>
+  <tr>${NAGES.map(()=>`<th>Temps (s)</th><th>Perf</th>${Q?QUAL.map(([,l,s])=>`<th title="${l}">${s}</th>`).join(''):''}`).join('')}</tr>`;
+  rows=nb.map(e=>{const st=(D(e).st||{}).cycle;
+   return`<tr class="${st?'off':''}"><td class="nm">${esc(fullName(e))}<small>${e.sexe||'?'}</small></td>${NAGES.map(([n])=>{const o=D(e)[n]||{},pv=perf(e,n);
+    return`<td><input class="tin" inputmode="decimal" id="t-${esc(e.id)}-${n}" data-s="${esc(e.id)}" data-n="${n}" value="${esc(o.t==='NT'?'':fmtT(o.t))}" placeholder="${o.t==='NT'?'NT':''}" aria-label="Temps ${n} ${esc(fullName(e))}"><br><button class="nt ${o.t==='NT'?'on':''}" data-a="nt" data-s="${esc(e.id)}" data-v="${n}" title="Non terminé">NT</button></td>
+    <td id="pf-${esc(e.id)}-${n}">${perfCell(e,n)}</td>
+    ${Q?QUAL.map(([k,l])=>`<td>${lvBtn(e,[n,k],o[k],l)}</td>`).join(''):''}`}).join('')}${tail(e)}</tr>`}).join('')}
+ const b=S.cfg.bareme;
+ return`<div class="bar"><div class="seg"><button class="${G==='NN'?'on':''}" data-a="grpTab" data-v="NN">Non-nageurs · ${nn.length}</button><button class="${G==='N'?'on':''}" data-a="grpTab" data-v="N">Nageurs · ${nb.length}</button></div>
+ <div class="legend">${[1,2,3,4].map(l=>pill(l,LV[l].c+' '+LV[l].l)).join('')}</div></div>
+ ${S.info?`<div class="info" data-a="info" data-v="">${S.info}</div>`:''}
+ ${(G==='NN'?nn:nb).length?`<div class="tw" id="tw"><table class="g"><thead>${head}</thead><tbody>${rows}</tbody></table></div>`:`<div class="card empty">Aucun élève dans ce groupe.</div>`}
+ <p class="hint">${G==='NN'?`Bilan = parcours ASNS de fin de cycle (${S.cfg.poidsAsns} %) + moyenne des compétences (${100-S.cfg.poidsAsns} %). Appuie sur une compétence pour ses 4 niveaux. Le parcours se renseigne dans l'onglet Test ASNS, phase « Fin de cycle ».`:
+ `Saisis le temps en secondes (23,4 ou 1:02,5) ; NT = non terminé, compté rouge. Barème crawl F ${b.crawl.F.join(' / ')} · G ${b.crawl.G.join(' / ')} ; dos F ${b.dos.F.join(' / ')} · G ${b.dos.G.join(' / ')} (seuils V+ / V / J, au-delà R). Bilan = performance ${Q?`(${S.cfg.poidsPerf} %) + qualité de nage (${100-S.cfg.poidsPerf} %)`:'seule'}.`}
+ Groupe automatique : 12/12 au diagnostic → nageurs ; le bouton → change le groupe à la main.</p>`}
+
+function perfCell(e,n){const pv=perf(e,n),t=(D(e)[n]||{}).t;return pv?`<span class="pill L${pv}" style="padding:4px 8px">${LV[pv].c}</span>`:t!=null&&!e.sexe?'<span class="sub">sexe ?</span>':'<span class="sub">—</span>'}
+function bilCell(e){const st=(D(e).st||{}).cycle,b=bilan(e);return st?`<div class="bil L0">${st==='absent'?'Absent':'Dispensé'}</div>`:b.g?`<div class="bil" style="background:${LV[b.g].bg};color:${LV[b.g].fg}"><b>${LV[b.g].c}</b><span>${LV[b.g].l}</span></div>`:'<div class="bil L0"><b>—</b><span>à évaluer</span></div>'}
+function refreshRow(e,n){const a=document.getElementById(`pf-${e.id}-${n}`),b=document.getElementById(`bl-${e.id}`);if(a)a.innerHTML=perfCell(e,n);if(b)b.innerHTML=bilCell(e)}
+
+/* ── Bilan ── */
+function bilanRows(list){return list.map(e=>{const g=grp(e),b=bilan(e),st=(D(e).st||{}).cycle,dg=asns(e,'debut'),fn=asns(e,'fin'),pc=perf(e,'crawl'),pd=perf(e,'dos');
+ return{e,g,st,dg,fn,pc,pd,q:g==='N'?toLv(mean(NAGES.map(([n])=>qual(e,n)))):null,c:g==='NN'?toLv(b.c):null,b:st?null:b.g}})}
+function vBilan(){const R=bilanRows(eleves());const cnt=[1,2,3,4].map(l=>R.filter(r=>r.b===l).length),tot=cnt.reduce((a,b)=>a+b,0);
+ return`<div class="card"><div class="bar" style="margin:0"><h2 style="margin-right:auto">Bilan du cycle · ${esc(S.classe)}</h2>
+ <button class="btn ghost" data-a="csv">Exporter CSV</button><button class="btn" data-a="xlsx">Export iDoceo (XLSX)</button></div>
+ ${tot?`<div class="dist">${cnt.map((n,i)=>n?`<i style="width:${n/tot*100}%;background:${LV[i+1].bg};color:${LV[i+1].fg}">${n} ${LV[i+1].c}</i>`:'').join('')}</div>`:''}
+ <p class="hint">${R.filter(r=>r.g==='N').length} nageurs · ${R.filter(r=>r.g==='NN').length} non-nageurs · ${R.filter(r=>r.fn.valid||r.dg.valid).length} ASNS validées · ${R.length-tot} sans bilan</p></div>
+ <div class="tw" id="tw"><table class="g"><thead><tr><th class="nm">Élève</th><th>Sexe</th><th>Groupe</th><th>ASNS diag</th><th>ASNS fin</th><th>Crawl</th><th>Dos</th><th>Qualité</th><th>Compétences</th><th>Bilan cycle</th></tr></thead>
+ <tbody>${R.map(r=>`<tr class="${r.st?'off':''}"><td class="nm">${esc(fullName(r.e))}</td><td>${r.e.sexe||'?'}</td><td>${r.g==='N'?'Nageur':'Non-nageur'}</td>
+ <td>${r.dg.st?r.dg.st:r.dg.done?pill(r.dg.lv,r.dg.ok+'/12'):'—'}</td><td>${r.fn.st?r.fn.st:r.fn.done?pill(r.fn.lv,r.fn.ok+'/12'):'—'}</td>
+ <td>${r.pc?pill(r.pc,LV[r.pc].c+' · '+fmtT(D(r.e).crawl.t)):'—'}</td><td>${r.pd?pill(r.pd,LV[r.pd].c+' · '+fmtT(D(r.e).dos.t)):'—'}</td>
+ <td>${r.q?pill(r.q,LV[r.q].c):'—'}</td><td>${r.c?pill(r.c,LV[r.c].c):'—'}</td><td>${r.st?`<span class="pill L0">${r.st}</span>`:pill(r.b,r.b?LV[r.b].c+' '+LV[r.b].l:'—')}</td></tr>`).join('')}</tbody></table></div>`}
+function exportRows(){const R=bilanRows(eleves());const L=v=>v?LV[v].c:'';
+ return[['Élève','Classe','Sexe','Groupe','ASNS diag /12','ASNS fin /12','Crawl 25 m (s)','Crawl perf','Dos 25 m (s)','Dos perf','Qualité de nage','Compétences','Bilan cycle','Bilan (1-4)'],
+ ...R.map(r=>[fullName(r.e),r.e.classe,r.e.sexe,r.g==='N'?'Nageur':'Non-nageur',r.dg.st||(r.dg.done?r.dg.ok:''),r.fn.st||(r.fn.done?r.fn.ok:''),
+ fmtT((D(r.e).crawl||{}).t),L(r.pc),fmtT((D(r.e).dos||{}).t),L(r.pd),L(r.q),L(r.c),r.st?(r.st==='absent'?'ABS':'DISP'):L(r.b),r.st?'':(r.b||'')])]}
+function dl(name,blob){if(S.mode==='demo')return toast("Dans la démo, les exports sont bloqués : ils marcheront sur la version Railway.");const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+const fname=()=>`Natation_${slug(S.classe)}_${slug(S.annee)}`;
+function exportCsv(){const csv=exportRows().map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(';')).join('\n');dl(fname()+'.csv',new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8'}))}
+function loadScript(src){return new Promise((ok,ko)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=ko;document.head.appendChild(s)})}
+async function exportXlsx(){try{if(!window.XLSX)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js')}catch(e){return toast("Le module Excel n'a pas pu se charger : vérifie la connexion.")}
+ const ws=XLSX.utils.aoa_to_sheet(exportRows());ws['!cols']=[{wch:26},{wch:8},{wch:6},{wch:11},...Array(10).fill({wch:11})];const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Natation');
+ dl(fname()+'.xlsx',new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}))}
+
+/* ── Diplômes ── */
+function vDip(){const list=eleves(),lau=list.filter(e=>asns(e,S.src).valid),other=list.filter(e=>asns(e,S.src==='fin'?'debut':'fin').valid).length,d=S.cfg.diplome,lieu=d.lieu||'',date=d.date||today(),pages=Math.ceil(lau.length/2);
+ return`<div class="card"><div class="bar"><b>Diplômes basés sur :</b><div class="seg">${[['fin','Fin de cycle'],['debut','Éval. diagnostique']].map(([k,l])=>`<button class="${S.src===k?'on':''}" data-a="src" data-v="${k}">${l}</button>`).join('')}</div>
+ ${!lau.length&&other?`<span style="color:#c07a00;font-weight:700">${other} élève${other>1?'s ont':' a'} 12/12 dans l'autre phase : change la source.</span>`:''}</div>
+ <div class="bar"><input class="inp" id="dLieu" placeholder="Fait à…" value="${esc(lieu)}" style="flex:1 1 180px"><input class="inp" id="dDate" placeholder="Date" value="${esc(date)}" style="flex:1 1 140px">
+ <button class="btn" data-a="print" ${lau.length?'':'disabled'}>Imprimer ${lau.length} diplôme${lau.length>1?'s':''}${lau.length?` (${pages} page${pages>1?'s':''} A4)`:''}</button></div>
+ <p class="hint">Élèves ayant validé les 12 étapes, 2 diplômes par page A4. Le lieu et la date sont communs à l'établissement.</p></div>
+ ${lau.length?`<div class="zone-impression">${lau.map((e,i)=>`<div class="dip ${i%2?'saut':''}"><div><div class="e">${esc(S.etab.nom)} · Éducation physique et sportive</div><h4>Attestation du Savoir Nager en Sécurité</h4>
+ <i>Arrêté du 28 février 2022 — parcours réalisé en continuité, sans reprise d'appuis et sans lunettes</i><div class="ln"></div><div>est décernée à</div><div class="n">${esc(fullName(e))}</div>
+ <div>élève de <b>${esc(e.classe)}</b>, qui a validé l'ensemble des étapes du parcours du savoir-nager en sécurité.</div>
+ <div class="sig"><div>Fait à ${esc(lieu)},<br>le ${esc(date)}</div><div>Le professeur d'EPS</div><div>Le chef d'établissement</div></div></div></div>`).join('')}</div>`:
+ `<div class="card empty">Aucun élève n'a encore validé les 12 étapes dans cette phase.</div>`}`}
+
+/* ── Réglages ── */
+function vCfg(){const c=S.cfg;
+ return`<div class="grid2"><div class="card"><h3>Barème 25 m (secondes)</h3><p class="hint">Temps maximum pour chaque couleur. Au-delà du seuil J : rouge.</p>
+ <table class="bt"><thead><tr><th></th><th>V+ si ≤</th><th>V si ≤</th><th>J si ≤</th></tr></thead><tbody>
+ ${NAGES.map(([n,l])=>['F','G'].map(sx=>`<tr><td><b>${l}</b> ${sx==='F'?'filles':'garçons'}</td>${[0,1,2].map(i=>`<td><input type="text" inputmode="decimal" class="cfgT" data-n="${n}" data-x="${sx}" data-i="${i}" value="${String(c.bareme[n][sx][i]).replace('.',',')}"></td>`).join('')}</tr>`).join('')).join('')}</tbody></table>
+ <p><button class="btn ghost sm" data-a="defBar">Revenir au barème par défaut</button></p></div>
+ <div class="card"><h3>Calcul du bilan</h3>
+ <label style="display:flex;gap:10px;align-items:center;margin:6px 0 12px"><input type="checkbox" id="cfgQ" ${c.qualite?'checked':''} style="width:24px;height:24px"> Noter la qualité de nage (équilibre, respiration, propulsion)</label>
+ <label class="hint">Nageurs : part de la performance <b id="wP">${c.poidsPerf} %</b> (qualité ${100-c.poidsPerf} %)</label><input type="range" id="cfgWP" min="0" max="100" step="10" value="${c.poidsPerf}" style="width:100%" ${c.qualite?'':'disabled'}>
+ <label class="hint">Non-nageurs : part du parcours ASNS <b id="wA">${c.poidsAsns} %</b> (compétences ${100-c.poidsAsns} %)</label><input type="range" id="cfgWA" min="0" max="100" step="10" value="${c.poidsAsns}" style="width:100%">
+ <p class="hint">Chaque couleur vaut un point (R 1, J 2, V 3, V+ 4). Le bilan est la moyenne pondérée, arrondie à la couleur la plus proche.</p></div></div>
+ <div class="card"><h3>Grille de compétences des non-nageurs</h3><p class="hint">Commune à tout l'établissement. Modifie les intitulés ou les attendus de chaque couleur.</p>
+ ${c.comps.map((k,i)=>`<div class="comp"><div class="bar" style="margin:0"><input class="inp cfgC" data-i="${i}" data-f="nom" value="${esc(k.nom)}" style="flex:1;font-weight:600"><button class="btn ghost sm" data-a="rmComp" data-v="${i}" ${c.comps.length<2?'disabled':''}>Retirer</button></div>
+ ${[0,1,2,3].map(j=>`<div class="r"><span class="pill L${j+1}" style="justify-content:center">${LV[j+1].c}</span><input class="inp cfgC" data-i="${i}" data-f="${j}" value="${esc(k.niv[j]||'')}"></div>`).join('')}</div>`).join('')}
+ <button class="btn ghost" data-a="addComp" ${c.comps.length>=8?'disabled':''}>+ Compétence</button></div>
+ <div class="card"><h3>Établissement</h3><p>${esc(S.etab.nom)} · ${S.etab.calendrier==='metro'?'Métropole (septembre → juin)':'Nouvelle-Calédonie (février → décembre)'}</p>
+ ${S.mode==='demo'?`<button class="btn ghost" data-a="resetDemo">Réinitialiser la démo</button>`:`<button class="btn ghost" data-a="logout">Se déconnecter de cet appareil</button>`}</div>`}
+
+/* ═════════ Modale et sélecteur ═════════ */
+function modal(html){$('#modal').innerHTML=html?`<div class="ov" data-a="mClose"><div class="mo" role="dialog" aria-modal="true">${html}</div></div>`:'';const f=$('#modal input');if(f)f.focus()}
+function confirmBox(title,txt,label,fn,typed){modal(`<h3>${esc(title)}</h3><p class="hint">${esc(txt)}</p>${typed?`<input id="mTyped" class="inp" style="width:100%" placeholder="${esc(typed)}">`:''}
+ <div class="act"><button class="btn ghost" data-a="mClose">Annuler</button><button class="btn red" id="mOk">${esc(label)}</button></div>`);
+ $('#mOk').onclick=()=>{if(typed&&$('#mTyped').value.trim()!==typed)return toast('Retape exactement : '+typed);modal('');fn(typed?$('#mTyped').value.trim():undefined)}}
+let popT=null;
+function openPop(btn){const r=btn.getBoundingClientRect();popT={id:btn.dataset.s,p:btn.dataset.p.split('.')};const pop=$('#pop');
+ pop.innerHTML=[1,2,3,4].map(l=>`<button data-a="pick" data-v="${l}" style="background:${LV[l].bg};color:${LV[l].fg}">${LV[l].c}</button>`).join('')+`<button class="x" data-a="pick" data-v="0" aria-label="Effacer">✕</button>`;
+ pop.hidden=false;const w=pop.offsetWidth;pop.style.left=Math.max(8,Math.min(window.scrollX+r.left+r.width/2-w/2,window.scrollX+document.documentElement.clientWidth-w-8))+'px';pop.style.top=(window.scrollY+r.bottom+6)+'px'}
+const closePop=()=>{$('#pop').hidden=true;popT=null};
+
+/* ═════════ Événements ═════════ */
+document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el){if(!e.target.closest('#pop'))closePop();return}
+ const a=el.dataset.a,v=el.dataset.v,s=el.dataset.s,E=s&&S.eleves[s];if(a!=='lv'&&a!=='pick')closePop();
+ switch(a){
+ case'tab':S.tab=v;S.info=null;ls.set('nat-tab',v);break;
+ case'cl':S.classe=v;ls.set('nat-classe',v);break;
+ case'phase':S.phase=v;break;
+ case'info':{const st=PARCOURS.find(x=>x.id===v);S.info=st&&S.info!==st.full?`<b>${st.num}. ${esc(st.short)}</b> — ${esc(st.full)} <span style="opacity:.7">(appuyer pour fermer)</span>`:null;break}
+ case'cinfo':{const c=S.cfg.comps.find(x=>x.id===v);S.info=c?`<b>${esc(c.nom)}</b><ul>${c.niv.map((t,i)=>`<li>${pill(i+1,LV[i+1].c)} ${esc(t)}</li>`).join('')}</ul>`:null;break}
+ case'cell':{const ph=S.phase,cur=asns(E,ph).r[el.dataset.p],nx=cur==='ok'?'no':cur==='no'?null:'ok';setD(s,['asns',ph,el.dataset.p],nx);if((D(E).st||{})[ph])setD(s,['st',ph],null);break}
+ case'allok':{const o={};PARCOURS.forEach(x=>o[x.id]='ok');setD(s,['asns',S.phase],o);break}
+ case'st':{const cur=(D(E).st||{})[v];setD(s,['st',v],!cur?'absent':cur==='absent'?'dispense':null);break}
+ case'grpTab':S.grp=v;S.info=null;break;
+ case'grp':{const auto=asns(E,'debut').valid?'N':'NN',nx=grp(E)==='N'?'NN':'N';setD(s,['grp'],nx===auto?null:nx);toast(`${fullName(E)} → ${nx==='N'?'nageurs':'non-nageurs'}`);break}
+ case'goAsns':S.tab='asns';S.phase='fin';ls.set('nat-tab','asns');break;
+ case'lv':openPop(el);return;
+ case'pick':{if(popT){setD(popT.id,popT.p,+v||null)}closePop();break}
+ case'nt':{const cur=(D(E)[v]||{}).t;setD(s,[v,'t'],cur==='NT'?null:'NT');break}
+ case'sexe':op({k:'up',e:{id:E.id,annee:E.annee,classe:E.classe,nom:E.nom,prenom:E.prenom,sexe:E.sexe===v?'':v}});break;
+ case'rmEl':confirmBox('Retirer '+fullName(E)+' ?','Ses résultats seront effacés pour toute l\'équipe.','Retirer',()=>{op({k:'del',id:s});render()});return;
+ case'rmCl':confirmBox('Supprimer la classe '+S.classe+' ?','Tous ses élèves et leurs résultats seront effacés pour toute l\'équipe. Tape le nom de la classe pour confirmer.','Supprimer',()=>{eleves().forEach(x=>op({k:'del',id:x.id}));S.classe='';render()},S.classe);return;
+ case'import':{const p=parseImport(imp.txt,imp.cl.trim()||S.classe).filter(x=>x.classe);let n=0,d=0;const key=x=>(x.classe+'|'+x.nom+'|'+x.prenom).toLowerCase();
+  const have=new Set(alive().filter(x=>x.annee===S.annee).map(key));
+  p.forEach(x=>{if(have.has(key(x))){d++;return}have.add(key(x));op({k:'up',e:{id:uid(),annee:S.annee,classe:x.classe,nom:x.nom,prenom:x.prenom,sexe:x.sexe}});n++});
+  if(p[0]){S.classe=p[0].classe;ls.set('nat-classe',S.classe)}imp={txt:'',cl:''};years();toast(`${n} élève${n>1?'s':''} importé${n>1?'s':''}${d?` · ${d} déjà présent${d>1?'s':''}`:''}`);break}
+ case'csv':exportCsv();return;
+ case'xlsx':exportXlsx();return;
+ case'src':S.src=v;break;
+ case'print':if(S.mode==='demo'){toast("Dans la démo, l'impression est bloquée : elle marchera sur la version Railway.")}try{window.print()}catch(x){}return;
+ case'defBar':setCfg(['bareme'],DEF.bareme);break;
+ case'addComp':{const cs=clone(S.cfg.comps);let i=cs.length+1;while(cs.some(c=>c.id==='c'+i))i++;cs.push({id:'c'+i,nom:'Nouvelle compétence',niv:['','','','']});setCfg(['comps'],cs);break}
+ case'rmComp':{const cs=clone(S.cfg.comps);cs.splice(+v,1);setCfg(['comps'],cs);break}
+ case'logout':logout();return;
+ case'resetDemo':confirmBox('Réinitialiser la démo ?','Les données de démonstration de ce navigateur seront remplacées.','Réinitialiser',()=>{seedDemo();rebuildCfg();years();render()});return;
+ case'mClose':if(el.classList.contains('ov')&&e.target!==el)return;modal('');return;
+ case'adBack':S.etabSel='';ls.set('nat-etab','');S.etab=null;clearInterval(pollT);adminScreen();return;
+ case'adOpen':S.etabSel=v;ls.set('nat-etab',v);S.eleves={};S.cursor=0;boot();return;
+ case'adCode':modal(`<h3>Nouveau code</h3><p class="hint">Les collègues de cet établissement devront se reconnecter avec le nouveau code.</p><input id="mCode" class="inp" style="width:100%" placeholder="8 caractères minimum">
+  <div class="act"><button class="btn ghost" data-a="mClose">Annuler</button><button class="btn" id="mOk">Changer</button></div>`);
+  $('#mOk').onclick=async()=>{try{await call('api/admin/code',{method:'POST',body:JSON.stringify({id:v,code:$('#mCode').value})});modal('');toast('Code changé')}catch(x){toast(x.message)}};return;
+ case'adDel':confirmBox('Supprimer '+el.dataset.n+' ?','Toutes ses données seront effacées définitivement. Tape le nom exact pour confirmer.','Supprimer',async t=>{try{await call('api/admin/supprimer',{method:'POST',body:JSON.stringify({id:v,confirmation:t})});toast('Supprimé');adminScreen()}catch(x){toast(x.message)}},el.dataset.n);return;
+ default:return}
+ render()});
+
+document.addEventListener('input',e=>{const t=e.target;
+ if(t.id==='impTx'||t.id==='impCl'){if(t.id==='impTx')imp.txt=t.value;else imp.cl=t.value;const p=parseImport(imp.txt,imp.cl.trim()||S.classe);const b=document.querySelector('[data-a=import]');
+  if(b){b.disabled=!p.length;b.textContent=`Importer ${p.length} élève${p.length>1?'s':''}`}}
+ else if(t.id==='profIn'){S.prof=t.value.trim();ls.set('nat-prof',S.prof)}
+ else if(t.id==='cfgWP'){$('#wP').textContent=t.value+' %'}else if(t.id==='cfgWA'){$('#wA').textContent=t.value+' %'}});
+document.addEventListener('change',e=>{const t=e.target;
+ if(t.id==='anSel'){S.annee=t.value;ls.set('nat-annee-'+S.etab.id,S.annee);S.classe='';render()}
+ else if(t.id==='clSel'){S.classe=t.value;ls.set('nat-classe',S.classe);render()}
+ else if(t.id==='evDate'){setCfg(['dates',t.dataset.k,S.phase],t.value||null)}
+ else if(t.classList.contains('tin')){const v=parseT(t.value);if(v===undefined){t.classList.add('bad');toast('Temps non reconnu : écris 23,4 ou 1:02,5');return}
+  t.classList.remove('bad');setD(t.dataset.s,[t.dataset.n,'t'],v);if(v!=null)t.value=fmtT(v);refreshRow(S.eleves[t.dataset.s],t.dataset.n)}
+ else if(t.id==='impF'&&t.files&&t.files[0]){const r=new FileReader();r.onload=()=>{imp.txt=String(r.result);render()};r.readAsText(t.files[0],'utf-8');t.value=''}
+ else if(t.classList.contains('cfgT')){const v=parseT(t.value);if(typeof v!=='number'){toast('Seuil invalide');render();return}
+  const arr=clone(S.cfg.bareme[t.dataset.n][t.dataset.x]);arr[+t.dataset.i]=v;if(!(arr[0]<=arr[1]&&arr[1]<=arr[2]))toast('Attention : les seuils doivent aller croissant (V+ ≤ V ≤ J).');
+  setCfg(['bareme',t.dataset.n,t.dataset.x],arr)}
+ else if(t.id==='cfgQ'){setCfg(['qualite'],t.checked);render()}
+ else if(t.id==='cfgWP'){setCfg(['poidsPerf'],+t.value)}else if(t.id==='cfgWA'){setCfg(['poidsAsns'],+t.value)}
+ else if(t.classList.contains('cfgC')){const cs=clone(S.cfg.comps),k=cs[+t.dataset.i];if(t.dataset.f==='nom')k.nom=t.value.trim()||k.nom;else{k.niv=k.niv||[];k.niv[+t.dataset.f]=t.value}setCfg(['comps'],cs)}
+ else if(t.id==='dLieu'||t.id==='dDate'){setCfg(['diplome',t.id==='dLieu'?'lieu':'date'],t.value.trim()||null)}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closePop();modal('')}
+ if(e.key==='Enter'&&e.target.classList.contains('tin')){e.preventDefault();const all=[...document.querySelectorAll('.tin')],i=all.indexOf(e.target);e.target.blur();if(all[i+1])setTimeout(()=>{const n=document.getElementById(all[i+1].id);if(n)n.focus()},80)}});
+window.addEventListener('scroll',closePop,{passive:true});
+
+/* ═════════ Démo ═════════ */
+function seedDemo(){S.eleves={};S.cfgSrv={};const an=defYear();
+ const A=[['DUPONT','Léa','F',12,[24.1,29.8]],['MARTIN','Hugo','G',12,[19.6,26.9]],['WAMYTAN','Kaï','G',12,[23.4,31.2]],['GOROMIDO','Maëlys','F',12,[27.5,33.0]],['NAOUNA','Teva','G',12,[21.8,'NT']],
+  ['LEROY','Inès','F',9,null],['TJIBAOU','Nathan','G',7,null],['PERRIN','Chloé','F',4,null],['SAKO','Mathis','G',10,null],['HNAWIA','Jade','F',2,null],
+  ['ROBERT','Lucas','G',12,[25.2,30.4]],['PIDJOT','Emma','F',6,null],['DIAZ','Noah','G',11,null],['WEA','Lina','F',12,[22.0,28.1]]];
+ A.forEach(([nom,prenom,sexe,ok,t],i)=>{const id='demo'+i,r={};PARCOURS.forEach((s,j)=>r[s.id]=j<ok?'ok':'no');if(ok===11)r.p12='no',r.p11='ok';
+  const data={asns:{debut:r}};
+  if(t){data.crawl={t:t[0],eq:[3,4,2,3,3,2,4][i%7],resp:[2,3,3,2,4,3,3][i%7],prop:[3,4,2,3,3,3,4][i%7]};data.dos={t:t[1],eq:[3,3,2,4,3,2,3][i%7],resp:[3,3,3,3,4,2,3][i%7],prop:[2,4,2,3,3,2,4][i%7]}}
+  else if(i%2===0){data.comp={c1:[3,2,2,3][i%4],c2:[3,2,1,3][i%4],c3:[2,2,1,3][i%4],c4:[2,1,1,3][i%4],c5:[2,2,1,2][i%4]};const f={};PARCOURS.forEach((s,j)=>f[s.id]=j<Math.min(12,ok+2)?'ok':'no');data.asns.fin=f}
+  S.eleves[id]={id,annee:an,classe:'6e A',nom,prenom,sexe,data}});
+ ['BOUCHET Romane F','KAPUA Liam G','THOMAS Zoé F','NAISSELINE Enzo G','LAMBERT Clara F','OUNOU Tom G'].forEach((l,i)=>{const [nom,prenom,sexe]=l.split(' ');S.eleves['dmb'+i]={id:'dmb'+i,annee:an,classe:'6e B',nom,prenom,sexe,data:{}}});
+ S.classe='6e A';S.queue=[];saveCache()}
+
+boot();
+}
+</script>
+</body>
+</html>
