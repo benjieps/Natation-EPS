@@ -100,7 +100,8 @@ td.nm{background:var(--card);padding:6px 12px!important;font-weight:600;font-fam
 td.nm small{font:600 11px Inter,sans-serif;color:var(--mute);margin-left:5px}
 tr.off td.nm{color:var(--mute)}tr.valid td.nm{background:var(--l3b)}
 .c{width:100%;min-width:52px;height:46px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--line);font-size:20px;font-weight:800;padding:0;cursor:pointer}
-.c.ok{background:var(--l3b);color:var(--l3);border-color:var(--l3)}.c.no{background:var(--l1b);color:var(--l1);border-color:var(--l1)}
+.c.ok{background:var(--l3b);color:var(--l3);border-color:var(--l3)}.c.okp{background:var(--l4);color:#fff;border-color:var(--l4);font-size:17px}
+th.dbl{background:#1f78b2}.c.no{background:var(--l1b);color:var(--l1);border-color:var(--l1)}
 tr.off .c,tr.off .lv,tr.off .tin{opacity:.3}
 .lv{min-width:50px;height:44px;border-radius:10px;border:2px solid var(--line);background:var(--card);font-weight:800;font-size:14px;cursor:pointer;padding:0 6px;width:100%}
 .lv.L1{border-color:var(--l1);background:var(--l1b);color:var(--l1)}.lv.L2{border-color:var(--l2);background:var(--l2b);color:light-dark(#9a5c00,#f6c35a)}.lv.L3{border-color:var(--l3);background:var(--l3b);color:var(--l3)}.lv.L4{border-color:var(--l4);background:var(--l4);color:#fff}
@@ -195,9 +196,15 @@ const N=PARCOURS.length;
 const LV={1:{c:'R',l:'Non maîtrisé',bg:'#d9483b',fg:'#fff'},2:{c:'J',l:'Fragile',bg:'#f0a020',fg:'#3d2600'},3:{c:'V',l:'Maîtrisé',bg:'#2e9d5b',fg:'#fff'},4:{c:'V+',l:'Dépassé',bg:'#0b6b3a',fg:'#fff'}};
 const QUAL=[['eq','Équilibre','Éq.'],['resp','Respiration','Resp.'],['prop','Propulsion','Prop.']];
 const NAGES=[['crawl','Crawl'],['dos','Dos']];
+const DBL=['p4','p7']; // 20 m ventre et 20 m dos : réussite simple (V) ou aisée (V+)
+const GRP={NN:'Non-nageurs',I:'Intermédiaires',B:'Bons nageurs'},GRP1={NN:'Non-nageur',I:'Intermédiaire',B:'Bon nageur'};
+const isOk=v=>v==='ok'||v==='okp';
+const REGLES={both:'V+ au 20 m ventre ET au 20 m dos',any:'V+ au 20 m ventre OU au 20 m dos',ventre:'V+ au 20 m ventre',dos:'V+ au 20 m dos'};
+const bonNageur=r=>{const v=r.p4==='okp',d=r.p7==='okp';return{both:v&&d,any:v||d,ventre:v,dos:d}[S.cfg.regleB]??(v&&d)};
+const regleTxt=()=>REGLES[S.cfg.regleB]||REGLES.both;
 const DEF={
  bareme:{crawl:{F:[22,27,34],G:[20,25,32]},dos:{F:[25,30,37],G:[23,28,35]}},
- qualite:true,poidsPerf:50,poidsAsns:50,
+ qualite:true,poidsPerf:50,poidsAsns:50,regleB:'both',
  comps:[
   {id:'c1',nom:"Entrer dans l'eau",niv:["Entre par l'échelle, avec appuis","Saute pieds en avant avec aide ou hésitation","Saute seul en grande profondeur","Chute arrière sans appréhension"]},
   {id:'c2',nom:"S'immerger",niv:["Refuse de mettre la tête sous l'eau","Immerge la tête brièvement","Passe sous un obstacle en immersion complète","Va chercher un objet au fond du grand bain"]},
@@ -328,9 +335,10 @@ function syncClassSel(){const cs=classes();if(!cs.includes(S.classe))S.classe=cs
 /* ═════════ Calculs ═════════ */
 const D=e=>e.data||{};
 const lvlCount=ok=>ok>=N-1?4:ok/N>=.75?3:ok/N>=.5?2:1;
-function asns(e,ph){const r=(D(e).asns||{})[ph]||{},st=(D(e).st||{})[ph]||null;const ok=PARCOURS.filter(s=>r[s.id]==='ok').length,done=PARCOURS.filter(s=>r[s.id]).length;
+function asns(e,ph){const r=(D(e).asns||{})[ph]||{},st=(D(e).st||{})[ph]||null;const ok=PARCOURS.filter(s=>isOk(r[s.id])).length,done=PARCOURS.filter(s=>r[s.id]).length;
  return{r,st,ok,done,valid:!st&&ok===N,lv:done?lvlCount(ok):null}}
-const grp=e=>D(e).grp||(asns(e,'debut').valid?'N':'NN');
+const autoGrp=e=>{const a=asns(e,'debut');return!a.valid?'NN':bonNageur(a.r)?'B':'I'};
+const grp=e=>{const g=D(e).grp;return g==='N'?'I':(g&&GRP[g])?g:autoGrp(e)};
 function perf(e,nage){const t=(D(e)[nage]||{}).t;if(t==null)return null;if(t==='NT')return 1;const b=(S.cfg.bareme[nage]||{})[e.sexe];if(!b)return null;
  return t<=b[0]?4:t<=b[1]?3:t<=b[2]?2:1}
 const qual=(e,nage)=>{if(!S.cfg.qualite)return null;const q=D(e)[nage]||{};return mean(QUAL.map(([k])=>q[k]??null))};
@@ -338,7 +346,7 @@ function bilanN(e){const p=mean(NAGES.map(([n])=>perf(e,n))),q=mean(NAGES.map(([
  const g=p==null?q:q==null?p:p*w+q*(1-w);return{p,q,g:toLv(g)}}
 function bilanNN(e){const a=asns(e,'fin').lv,c=mean(S.cfg.comps.map(k=>(D(e).comp||{})[k.id]??null)),w=S.cfg.poidsAsns/100;
  const g=a==null?c:c==null?a:a*w+c*(1-w);return{a,c,g:toLv(g)}}
-const bilan=e=>grp(e)==='N'?bilanN(e):bilanNN(e);
+const bilan=e=>grp(e)==='NN'?bilanNN(e):bilanN(e);
 const pill=(lv,txt)=>lv?`<span class="pill L${lv}">${esc(txt||LV[lv].l)}</span>`:`<span class="pill L0">${esc(txt||'—')}</span>`;
 const chip=(lv)=>lv?`<b>${LV[lv].c}</b>`:'·';
 
@@ -393,33 +401,34 @@ function vAsns(){const P=S.phase,list=eleves(),dk=slug(S.annee+'_'+S.classe);
  const ev=list.filter(e=>!asns(e,P).st);
  const rows=list.map(e=>{const a=asns(e,P),dg=P==='fin'?asns(e,'debut'):null,off=!!a.st;
   return`<tr class="${off?'off':a.valid?'valid':''}"><td class="nm">${esc(fullName(e))}${a.valid?' <span class="pill L3" style="font-size:11px">ASNS ✓</span>':''}${off?` <small>${a.st==='absent'?'ABSENT':'DISPENSÉ'}</small>`:''}</td>
-  ${PARCOURS.map(s=>{const v=a.r[s.id];return`<td><button class="c ${v||''}" data-a="cell" data-s="${esc(e.id)}" data-p="${s.id}" aria-label="${esc(fullName(e))} – ${esc(s.short)}">${v==='ok'?'✓':v==='no'?'✗':'·'}</button></td>`}).join('')}
+  ${PARCOURS.map(s=>{const v=a.r[s.id];return`<td><button class="c ${v||''}" data-a="cell" data-s="${esc(e.id)}" data-p="${s.id}" aria-label="${esc(fullName(e))} – ${esc(s.short)}">${v==='okp'?'✓+':v==='ok'?'✓':v==='no'?'✗':'·'}</button></td>`}).join('')}
   <td>${off?`<div class="bil L0">${a.st==='absent'?'Absent':'Dispensé'}</div>`:`<div class="bil L${a.lv||0}"><b>${a.ok}/${N}</b><span>${a.lv?LV[a.lv].l:'à évaluer'}</span></div>`}
   ${dg?`<div class="sub">Diag : ${dg.st?dg.st:`${dg.ok}/${N}${a.ok>dg.ok?` (+${a.ok-dg.ok})`:''}`}</div>`:''}${off?'':`<button class="tiny" data-a="allok" data-s="${esc(e.id)}">tout ✓</button>`}</td>
   <td><button class="ad ${off?'on':''}" data-a="st" data-s="${esc(e.id)}" data-v="${P}">${a.st==='absent'?'ABS':a.st==='dispense'?'DISP':'A/D'}</button></td></tr>`}).join('');
- const sum=PARCOURS.map(s=>{const done=ev.filter(e=>asns(e,P).r[s.id]).length;if(!done)return'<td>—</td>';const p=Math.round(ev.filter(e=>asns(e,P).r[s.id]==='ok').length/ev.length*100);
+ const sum=PARCOURS.map(s=>{const done=ev.filter(e=>asns(e,P).r[s.id]).length;if(!done)return'<td>—</td>';const p=Math.round(ev.filter(e=>isOk(asns(e,P).r[s.id])).length/ev.length*100);
   return`<td style="color:${p>=70?'var(--l3)':p>=40?'#c07a00':'var(--l1)'}">${p}%</td>`}).join('');
  const nv=list.filter(e=>asns(e,P).valid).length;
  return`<div class="bar"><div class="seg">${[['debut','Éval. diagnostique'],['fin','Fin de cycle']].map(([k,l])=>`<button class="${P===k?'on':''}" data-a="phase" data-v="${k}">${l}</button>`).join('')}</div>
  <label class="hint" style="display:flex;gap:6px;align-items:center">Date <input type="date" id="evDate" data-k="${dk}" value="${esc(((S.cfg.dates||{})[dk]||{})[P]||'')}"></label>
  <span class="hint" style="margin-left:auto">${nv} validé${nv>1?'s':''} sur ${list.length} · appuie sur un numéro d'étape pour son intitulé</span></div>
  ${S.info?`<div class="info" data-a="info" data-v="">${S.info}</div>`:''}
- <div class="tw" id="tw"><table class="g"><thead><tr><th class="nm">Élève (${list.length})</th>${PARCOURS.map(s=>`<th class="k" data-a="info" data-v="${s.id}"><b>${s.num}</b>${esc(s.short)}</th>`).join('')}<th>Bilan</th><th></th></tr></thead>
+ <div class="tw" id="tw"><table class="g"><thead><tr><th class="nm">Élève (${list.length})</th>${PARCOURS.map(s=>`<th class="k ${DBL.includes(s.id)?'dbl':''}" data-a="info" data-v="${s.id}"><b>${s.num}</b>${esc(s.short)}${DBL.includes(s.id)?'<br><span style="font-size:10.5px;opacity:.85">V ou V+</span>':''}</th>`).join('')}<th>Bilan</th><th></th></tr></thead>
  <tbody>${rows}<tr class="sum"><td class="nm">% réussite</td>${sum}<td colspan="2"></td></tr></tbody></table></div>
- <p class="hint">Une case : ✓ réussi → ✗ non réussi → vide. Niveaux : 0–5 non maîtrisé · 6–8 fragile · 9–10 maîtrisé · 11–12 dépassé. A/D : absent puis dispensé, exclus des %. Les élèves à 12/12 au diagnostic passent automatiquement dans le groupe nageurs.</p>`}
+ <p class="hint">Une case : ✓ réussi → ✗ non réussi → vide. Étapes 4 et 7 (en bleu) : ✓ réussi (V) → ✓+ réussi avec aisance (V+) → ✗ → vide. Niveaux : 0–5 non maîtrisé · 6–8 fragile · 9–10 maîtrisé · 11–12 dépassé. A/D : absent puis dispensé, exclus des %. Groupes du cycle, d'après le diagnostic : test non réussi → non-nageurs ; test réussi avec ${regleTxt()} → bons nageurs ; sinon → intermédiaires (règle modifiable dans Réglages).</p>`}
 
 /* ── Cycle ── */
-function vCycle(){const list=eleves(),nn=list.filter(e=>grp(e)==='NN'),nb=list.filter(e=>grp(e)==='N'),G=S.grp,Q=S.cfg.qualite;
+function vCycle(){const list=eleves(),by={NN:[],I:[],B:[]};list.forEach(e=>by[grp(e)].push(e));const nn=by.NN,G=GRP[S.grp]?S.grp:'NN',nb=by[G],Q=S.cfg.qualite;
+ const nxt={NN:'I',I:'B',B:'NN'},sh={NN:'non-nag.',I:'inter.',B:'bons nag.'};
  const lvBtn=(e,p,v,title)=>`<button class="lv L${v||0}" data-a="lv" data-s="${esc(e.id)}" data-p="${p.join('.')}" title="${esc(title)}">${chip(v)}</button>`;
  const tail=e=>{const st=(D(e).st||{}).cycle,b=bilan(e);
   return`<td id="bl-${esc(e.id)}">${bilCell(e)}</td>
-  <td><button class="ad ${st?'on':''}" data-a="st" data-s="${esc(e.id)}" data-v="cycle">${st==='absent'?'ABS':st==='dispense'?'DISP':'A/D'}</button><button class="mv" data-a="grp" data-s="${esc(e.id)}">${grp(e)==='N'?'→ non-nag.':'→ nageurs'}</button></td>`};
+  <td><button class="ad ${st?'on':''}" data-a="st" data-s="${esc(e.id)}" data-v="cycle">${st==='absent'?'ABS':st==='dispense'?'DISP':'A/D'}</button><button class="mv" data-a="grp" data-s="${esc(e.id)}" title="Changer de groupe">→ ${sh[nxt[grp(e)]]}</button></td>`};
  let head,rows;
  if(G==='NN'){head=`<tr><th class="nm">Non-nageurs (${nn.length})</th><th>Parcours ASNS<br>fin de cycle</th>${S.cfg.comps.map(c=>`<th class="k" data-a="cinfo" data-v="${esc(c.id)}">${esc(c.nom)}</th>`).join('')}<th>Bilan</th><th></th></tr>`;
   rows=nn.map(e=>{const a=asns(e,'fin'),d=asns(e,'debut'),st=(D(e).st||{}).cycle;
    return`<tr class="${st?'off':''}"><td class="nm">${esc(fullName(e))}</td><td>${a.done?pill(a.lv,`${a.ok}/12`):`<button class="mv" data-a="goAsns">à passer</button>`}<div class="sub">diag ${d.done?d.ok+'/12':'—'}</div></td>
    ${S.cfg.comps.map(c=>`<td>${lvBtn(e,['comp',c.id],(D(e).comp||{})[c.id],c.nom)}</td>`).join('')}${tail(e)}</tr>`}).join('')}
- else{head=`<tr><th class="nm" rowspan="2">Nageurs (${nb.length})</th>${NAGES.map(([,l])=>`<th class="grp" colspan="${Q?5:2}">${l} 25 m</th>`).join('')}<th rowspan="2">Bilan</th><th rowspan="2"></th></tr>
+ else{head=`<tr><th class="nm" rowspan="2">${GRP[G]} (${nb.length})</th>${NAGES.map(([,l])=>`<th class="grp" colspan="${Q?5:2}">${l} 25 m</th>`).join('')}<th rowspan="2">Bilan</th><th rowspan="2"></th></tr>
   <tr>${NAGES.map(()=>`<th>Temps (s)</th><th>Perf</th>${Q?QUAL.map(([,l,s])=>`<th title="${l}">${s}</th>`).join(''):''}`).join('')}</tr>`;
   rows=nb.map(e=>{const st=(D(e).st||{}).cycle;
    return`<tr class="${st?'off':''}"><td class="nm">${esc(fullName(e))}<small>${e.sexe||'?'}</small></td>${NAGES.map(([n])=>{const o=D(e)[n]||{},pv=perf(e,n);
@@ -427,13 +436,13 @@ function vCycle(){const list=eleves(),nn=list.filter(e=>grp(e)==='NN'),nb=list.f
     <td id="pf-${esc(e.id)}-${n}">${perfCell(e,n)}</td>
     ${Q?QUAL.map(([k,l])=>`<td>${lvBtn(e,[n,k],o[k],l)}</td>`).join(''):''}`}).join('')}${tail(e)}</tr>`}).join('')}
  const b=S.cfg.bareme;
- return`<div class="bar"><div class="seg"><button class="${G==='NN'?'on':''}" data-a="grpTab" data-v="NN">Non-nageurs · ${nn.length}</button><button class="${G==='N'?'on':''}" data-a="grpTab" data-v="N">Nageurs · ${nb.length}</button></div>
+ return`<div class="bar"><div class="seg">${Object.keys(GRP).map(k=>`<button class="${G===k?'on':''}" data-a="grpTab" data-v="${k}">${GRP[k]} · ${by[k].length}</button>`).join('')}</div>
  <div class="legend">${[1,2,3,4].map(l=>pill(l,LV[l].c+' '+LV[l].l)).join('')}</div></div>
  ${S.info?`<div class="info" data-a="info" data-v="">${S.info}</div>`:''}
- ${(G==='NN'?nn:nb).length?`<div class="tw" id="tw"><table class="g"><thead>${head}</thead><tbody>${rows}</tbody></table></div>`:`<div class="card empty">Aucun élève dans ce groupe.</div>`}
+ ${nb.length?`<div class="tw" id="tw"><table class="g"><thead>${head}</thead><tbody>${rows}</tbody></table></div>`:`<div class="card empty">Aucun élève dans ce groupe.</div>`}
  <p class="hint">${G==='NN'?`Bilan = parcours ASNS de fin de cycle (${S.cfg.poidsAsns} %) + moyenne des compétences (${100-S.cfg.poidsAsns} %). Appuie sur une compétence pour ses 4 niveaux. Le parcours se renseigne dans l'onglet Test ASNS, phase « Fin de cycle ».`:
  `Saisis le temps en secondes (23,4 ou 1:02,5) ; NT = non terminé, compté rouge. Barème crawl F ${b.crawl.F.join(' / ')} · G ${b.crawl.G.join(' / ')} ; dos F ${b.dos.F.join(' / ')} · G ${b.dos.G.join(' / ')} (seuils V+ / V / J, au-delà R). Bilan = performance ${Q?`(${S.cfg.poidsPerf} %) + qualité de nage (${100-S.cfg.poidsPerf} %)`:'seule'}.`}
- Groupe automatique : 12/12 au diagnostic → nageurs ; le bouton → change le groupe à la main.</p>`}
+ Groupes automatiques d'après le diagnostic : test non réussi → non-nageurs ; réussi avec ${regleTxt()} → bons nageurs ; sinon intermédiaires. Le bouton → change le groupe à la main.</p>`}
 
 function perfCell(e,n){const pv=perf(e,n),t=(D(e)[n]||{}).t;return pv?`<span class="pill L${pv}" style="padding:4px 8px">${LV[pv].c}</span>`:t!=null&&!e.sexe?'<span class="sub">sexe ?</span>':'<span class="sub">—</span>'}
 function bilCell(e){const st=(D(e).st||{}).cycle,b=bilan(e);return st?`<div class="bil L0">${st==='absent'?'Absent':'Dispensé'}</div>`:b.g?`<div class="bil" style="background:${LV[b.g].bg};color:${LV[b.g].fg}"><b>${LV[b.g].c}</b><span>${LV[b.g].l}</span></div>`:'<div class="bil L0"><b>—</b><span>à évaluer</span></div>'}
@@ -441,20 +450,20 @@ function refreshRow(e,n){const a=document.getElementById(`pf-${e.id}-${n}`),b=do
 
 /* ── Bilan ── */
 function bilanRows(list){return list.map(e=>{const g=grp(e),b=bilan(e),st=(D(e).st||{}).cycle,dg=asns(e,'debut'),fn=asns(e,'fin'),pc=perf(e,'crawl'),pd=perf(e,'dos');
- return{e,g,st,dg,fn,pc,pd,q:g==='N'?toLv(mean(NAGES.map(([n])=>qual(e,n)))):null,c:g==='NN'?toLv(b.c):null,b:st?null:b.g}})}
+ return{e,g,st,dg,fn,pc,pd,q:g!=='NN'?toLv(mean(NAGES.map(([n])=>qual(e,n)))):null,c:g==='NN'?toLv(b.c):null,b:st?null:b.g}})}
 function vBilan(){const R=bilanRows(eleves());const cnt=[1,2,3,4].map(l=>R.filter(r=>r.b===l).length),tot=cnt.reduce((a,b)=>a+b,0);
  return`<div class="card"><div class="bar" style="margin:0"><h2 style="margin-right:auto">Bilan du cycle · ${esc(S.classe)}</h2>
  <button class="btn ghost" data-a="csv">Exporter CSV</button><button class="btn" data-a="xlsx">Export iDoceo (XLSX)</button></div>
  ${tot?`<div class="dist">${cnt.map((n,i)=>n?`<i style="width:${n/tot*100}%;background:${LV[i+1].bg};color:${LV[i+1].fg}">${n} ${LV[i+1].c}</i>`:'').join('')}</div>`:''}
- <p class="hint">${R.filter(r=>r.g==='N').length} nageurs · ${R.filter(r=>r.g==='NN').length} non-nageurs · ${R.filter(r=>r.fn.valid||r.dg.valid).length} ASNS validées · ${R.length-tot} sans bilan</p></div>
+ <p class="hint">${R.filter(r=>r.g==='B').length} bons nageurs · ${R.filter(r=>r.g==='I').length} intermédiaires · ${R.filter(r=>r.g==='NN').length} non-nageurs · ${R.filter(r=>r.fn.valid||r.dg.valid).length} ASNS validées · ${R.length-tot} sans bilan</p></div>
  <div class="tw" id="tw"><table class="g"><thead><tr><th class="nm">Élève</th><th>Sexe</th><th>Groupe</th><th>ASNS diag</th><th>ASNS fin</th><th>Crawl</th><th>Dos</th><th>Qualité</th><th>Compétences</th><th>Bilan cycle</th></tr></thead>
- <tbody>${R.map(r=>`<tr class="${r.st?'off':''}"><td class="nm">${esc(fullName(r.e))}</td><td>${r.e.sexe||'?'}</td><td>${r.g==='N'?'Nageur':'Non-nageur'}</td>
+ <tbody>${R.map(r=>`<tr class="${r.st?'off':''}"><td class="nm">${esc(fullName(r.e))}</td><td>${r.e.sexe||'?'}</td><td>${GRP1[r.g]}</td>
  <td>${r.dg.st?r.dg.st:r.dg.done?pill(r.dg.lv,r.dg.ok+'/12'):'—'}</td><td>${r.fn.st?r.fn.st:r.fn.done?pill(r.fn.lv,r.fn.ok+'/12'):'—'}</td>
  <td>${r.pc?pill(r.pc,LV[r.pc].c+' · '+fmtT(D(r.e).crawl.t)):'—'}</td><td>${r.pd?pill(r.pd,LV[r.pd].c+' · '+fmtT(D(r.e).dos.t)):'—'}</td>
  <td>${r.q?pill(r.q,LV[r.q].c):'—'}</td><td>${r.c?pill(r.c,LV[r.c].c):'—'}</td><td>${r.st?`<span class="pill L0">${r.st}</span>`:pill(r.b,r.b?LV[r.b].c+' '+LV[r.b].l:'—')}</td></tr>`).join('')}</tbody></table></div>`}
 function exportRows(){const R=bilanRows(eleves());const L=v=>v?LV[v].c:'';
  return[['Élève','Classe','Sexe','Groupe','ASNS diag /12','ASNS fin /12','Crawl 25 m (s)','Crawl perf','Dos 25 m (s)','Dos perf','Qualité de nage','Compétences','Bilan cycle','Bilan (1-4)'],
- ...R.map(r=>[fullName(r.e),r.e.classe,r.e.sexe,r.g==='N'?'Nageur':'Non-nageur',r.dg.st||(r.dg.done?r.dg.ok:''),r.fn.st||(r.fn.done?r.fn.ok:''),
+ ...R.map(r=>[fullName(r.e),r.e.classe,r.e.sexe,GRP1[r.g],r.dg.st||(r.dg.done?r.dg.ok:''),r.fn.st||(r.fn.done?r.fn.ok:''),
  fmtT((D(r.e).crawl||{}).t),L(r.pc),fmtT((D(r.e).dos||{}).t),L(r.pd),L(r.q),L(r.c),r.st?(r.st==='absent'?'ABS':'DISP'):L(r.b),r.st?'':(r.b||'')])]}
 function dl(name,blob){if(S.mode==='demo')return toast("Dans la démo, les exports sont bloqués : ils marcheront sur la version Railway.");const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 const fname=()=>`Natation_${slug(S.classe)}_${slug(S.annee)}`;
@@ -483,6 +492,9 @@ function vCfg(){const c=S.cfg;
  <table class="bt"><thead><tr><th></th><th>V+ si ≤</th><th>V si ≤</th><th>J si ≤</th></tr></thead><tbody>
  ${NAGES.map(([n,l])=>['F','G'].map(sx=>`<tr><td><b>${l}</b> ${sx==='F'?'filles':'garçons'}</td>${[0,1,2].map(i=>`<td><input type="text" inputmode="decimal" class="cfgT" data-n="${n}" data-x="${sx}" data-i="${i}" value="${String(c.bareme[n][sx][i]).replace('.',',')}"></td>`).join('')}</tr>`).join('')).join('')}</tbody></table>
  <p><button class="btn ghost sm" data-a="defBar">Revenir au barème par défaut</button></p></div>
+ <div class="card"><h3>Groupe des bons nageurs</h3><p class="hint">Un élève qui réussit le test diagnostique devient « bon nageur » s'il obtient :</p>
+ <div style="display:grid;gap:6px;margin-top:6px">${Object.entries(REGLES).map(([k,l])=>`<label style="display:flex;gap:10px;align-items:center;min-height:40px;font-weight:${c.regleB===k?700:500}"><input type="radio" name="regleB" class="cfgR" value="${k}" ${c.regleB===k?'checked':''} style="width:22px;height:22px">${l}</label>`).join('')}</div>
+ <p class="hint">Sinon, il va chez les intermédiaires. Un élève déplacé à la main garde son groupe.</p></div>
  <div class="card"><h3>Calcul du bilan</h3>
  <label style="display:flex;gap:10px;align-items:center;margin:6px 0 12px"><input type="checkbox" id="cfgQ" ${c.qualite?'checked':''} style="width:24px;height:24px"> Noter la qualité de nage (équilibre, respiration, propulsion)</label>
  <label class="hint">Nageurs : part de la performance <b id="wP">${c.poidsPerf} %</b> (qualité ${100-c.poidsPerf} %)</label><input type="range" id="cfgWP" min="0" max="100" step="10" value="${c.poidsPerf}" style="width:100%" ${c.qualite?'':'disabled'}>
@@ -515,11 +527,11 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!
  case'phase':S.phase=v;break;
  case'info':{const st=PARCOURS.find(x=>x.id===v);S.info=st&&S.info!==st.full?`<b>${st.num}. ${esc(st.short)}</b> — ${esc(st.full)} <span style="opacity:.7">(appuyer pour fermer)</span>`:null;break}
  case'cinfo':{const c=S.cfg.comps.find(x=>x.id===v);S.info=c?`<b>${esc(c.nom)}</b><ul>${c.niv.map((t,i)=>`<li>${pill(i+1,LV[i+1].c)} ${esc(t)}</li>`).join('')}</ul>`:null;break}
- case'cell':{const ph=S.phase,cur=asns(E,ph).r[el.dataset.p],nx=cur==='ok'?'no':cur==='no'?null:'ok';setD(s,['asns',ph,el.dataset.p],nx);if((D(E).st||{})[ph])setD(s,['st',ph],null);break}
+ case'cell':{const ph=S.phase,k=el.dataset.p,cur=asns(E,ph).r[k],nx=DBL.includes(k)?(cur==='ok'?'okp':cur==='okp'?'no':cur==='no'?null:'ok'):(cur==='ok'?'no':cur==='no'?null:'ok');setD(s,['asns',ph,el.dataset.p],nx);if((D(E).st||{})[ph])setD(s,['st',ph],null);break}
  case'allok':{const o={};PARCOURS.forEach(x=>o[x.id]='ok');setD(s,['asns',S.phase],o);break}
  case'st':{const cur=(D(E).st||{})[v];setD(s,['st',v],!cur?'absent':cur==='absent'?'dispense':null);break}
  case'grpTab':S.grp=v;S.info=null;break;
- case'grp':{const auto=asns(E,'debut').valid?'N':'NN',nx=grp(E)==='N'?'NN':'N';setD(s,['grp'],nx===auto?null:nx);toast(`${fullName(E)} → ${nx==='N'?'nageurs':'non-nageurs'}`);break}
+ case'grp':{const nx={NN:'I',I:'B',B:'NN'}[grp(E)];setD(s,['grp'],nx===autoGrp(E)?null:nx);toast(`${fullName(E)} → ${GRP[nx].toLowerCase()}`);break}
  case'goAsns':S.tab='asns';S.phase='fin';ls.set('nat-tab','asns');break;
  case'lv':openPop(el);return;
  case'pick':{if(popT){setD(popT.id,popT.p,+v||null)}closePop();break}
@@ -565,6 +577,7 @@ document.addEventListener('change',e=>{const t=e.target;
  else if(t.classList.contains('cfgT')){const v=parseT(t.value);if(typeof v!=='number'){toast('Seuil invalide');render();return}
   const arr=clone(S.cfg.bareme[t.dataset.n][t.dataset.x]);arr[+t.dataset.i]=v;if(!(arr[0]<=arr[1]&&arr[1]<=arr[2]))toast('Attention : les seuils doivent aller croissant (V+ ≤ V ≤ J).');
   setCfg(['bareme',t.dataset.n,t.dataset.x],arr)}
+ else if(t.classList.contains('cfgR')){setCfg(['regleB'],t.value);render();toast('Règle appliquée : '+REGLES[t.value])}
  else if(t.id==='cfgQ'){setCfg(['qualite'],t.checked);render()}
  else if(t.id==='cfgWP'){setCfg(['poidsPerf'],+t.value)}else if(t.id==='cfgWA'){setCfg(['poidsAsns'],+t.value)}
  else if(t.classList.contains('cfgC')){const cs=clone(S.cfg.comps),k=cs[+t.dataset.i];if(t.dataset.f==='nom')k.nom=t.value.trim()||k.nom;else{k.niv=k.niv||[];k.niv[+t.dataset.f]=t.value}setCfg(['comps'],cs)}
@@ -579,7 +592,7 @@ function seedDemo(){S.eleves={};S.cfgSrv={};const an=defYear();
   ['LEROY','Inès','F',9,null],['TJIBAOU','Nathan','G',7,null],['PERRIN','Chloé','F',4,null],['SAKO','Mathis','G',10,null],['HNAWIA','Jade','F',2,null],
   ['ROBERT','Lucas','G',12,[25.2,30.4]],['PIDJOT','Emma','F',6,null],['DIAZ','Noah','G',11,null],['WEA','Lina','F',12,[22.0,28.1]]];
  A.forEach(([nom,prenom,sexe,ok,t],i)=>{const id='demo'+i,r={};PARCOURS.forEach((s,j)=>r[s.id]=j<ok?'ok':'no');if(ok===11)r.p12='no',r.p11='ok';
-  const data={asns:{debut:r}};
+  if(ok===12&&[0,1,10].includes(i)){r.p4='okp';r.p7='okp'}else if(ok===12&&i===13)r.p4='okp';const data={asns:{debut:r}};
   if(t){data.crawl={t:t[0],eq:[3,4,2,3,3,2,4][i%7],resp:[2,3,3,2,4,3,3][i%7],prop:[3,4,2,3,3,3,4][i%7]};data.dos={t:t[1],eq:[3,3,2,4,3,2,3][i%7],resp:[3,3,3,3,4,2,3][i%7],prop:[2,4,2,3,3,2,4][i%7]}}
   else if(i%2===0){data.comp={c1:[3,2,2,3][i%4],c2:[3,2,1,3][i%4],c3:[2,2,1,3][i%4],c4:[2,1,1,3][i%4],c5:[2,2,1,2][i%4]};const f={};PARCOURS.forEach((s,j)=>f[s.id]=j<Math.min(12,ok+2)?'ok':'no');data.asns.fin=f}
   S.eleves[id]={id,annee:an,classe:'6e A',nom,prenom,sexe,data}});
