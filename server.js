@@ -107,8 +107,9 @@ async function api(req, res, url) {
   if (p === '/api/sante') {
     let db = false, n = 0;
     try { n = ms((await q(`SELECT count(*) AS n FROM nat_etabs`))[0].n); db = true; } catch (e) {}
-    return send(res, 200, { ok: db, app: 'natation-eps', etablissements: n, admin: !!ADMIN });
+    return send(res, 200, { ok: db && dbReady, app: 'natation-eps', etablissements: n, admin: !!ADMIN, accessCode: !!FIRST, base: dbReady ? 'prête' : dbErr });
   }
+  if (!dbReady) return send(res, 503, { erreur: 'Base de données pas prête (' + dbErr + '). Regarde View logs sur Railway.' });
   if (blocked(req)) return send(res, 429, { erreur: 'Trop d\'essais. Réessaie dans 10 minutes.' });
   const w = await who(req);
   if (!w) { if (req.headers['x-code']) fail(req); return send(res, 401, { erreur: 'Code inconnu' }); }
@@ -208,4 +209,11 @@ http.createServer(async (req, res) => {
   }
 }).listen(PORT, () => console.log('Écoute sur le port ' + PORT));
 
-init().catch(e => { console.error('Base de données injoignable : vérifie DATABASE_URL.', e.message); });
+// Démarrage : si la base n'est pas encore joignable (fréquent au lancement sur Railway), on réessaie toutes les 5 s
+let dbReady = false, dbErr = 'démarrage en cours';
+async function boot() {
+  if (!process.env.DATABASE_URL) { dbErr = 'variable DATABASE_URL absente'; console.error('DATABASE_URL absente : ajoute-la dans Variables.'); return; }
+  try { await init(); dbReady = true; dbErr = ''; }
+  catch (e) { dbErr = e.message; console.error('Base de données injoignable, nouvel essai dans 5 s :', e.message); setTimeout(boot, 5000); }
+}
+boot();
