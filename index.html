@@ -216,7 +216,7 @@ const DEF={
   {id:'c4',nom:"Se maintenir",niv:["S'accroche au bord dès qu'il a pied","Surplace bref avec matériel","Surplace vertical 15 s","Surplace 15 s puis repart sans appui"]},
   {id:'c5',nom:"Se déplacer",niv:["Moins de 5 m sans appui","5 à 10 m ventral","15 m ventral sans appui","25 m ventral et dorsal enchaînés"]}
  ],
- diplome:{lieu:'',date:''},dates:{}
+ diplome:{lieu:'',date:''},dates:{},evals:{}
 };
 
 /* ═════════ Outils ═════════ */
@@ -239,12 +239,12 @@ const fmtT=t=>t==null?'':t==='NT'?'NT':t>=60?`${Math.floor(t/60)}:${String((t%60
 
 /* ═════════ État ═════════ */
 const S={mode:null,code:ls.get('nat-code',''),etabSel:ls.get('nat-etab',''),admin:false,etab:null,eleves:{},cfgSrv:{},cfg:clone(DEF),queue:[],cursor:0,
- tab:ls.get('nat-tab','cycle'),annee:'',classe:ls.get('nat-classe',''),phase:'debut',grp:'NN',info:null,src:'fin',prof:ls.get('nat-prof',''),sync:'',adminList:null};
+ tab:ls.get('nat-tab','cycle'),annee:'',classe:ls.get('nat-classe',''),phase:'debut',grp:'NN',ev:null,info:null,src:'fin',prof:ls.get('nat-prof',''),sync:'',adminList:null};
 const cacheKey=()=>'nat-cache-'+(S.mode==='demo'?'demo':(S.etab&&S.etab.id));
 const qKey=()=>'nat-queue-'+(S.mode==='demo'?'demo':(S.etab&&S.etab.id));
 function rebuildCfg(){const c=clone(DEF),s=clone(S.cfgSrv||{});S.queue.filter(o=>o.k==='cfg').forEach(o=>deepSet(s,o.p,o.v));
  Object.assign(c,s);c.bareme={crawl:{...DEF.bareme.crawl,...((s.bareme||{}).crawl||{})},dos:{...DEF.bareme.dos,...((s.bareme||{}).dos||{})}};
- c.diplome={...DEF.diplome,...(s.diplome||{})};c.dates=s.dates||{};if(!Array.isArray(c.comps)||!c.comps.length)c.comps=clone(DEF.comps);S.cfg=c}
+ c.diplome={...DEF.diplome,...(s.diplome||{})};c.dates=s.dates||{};c.evals=s.evals||{};if(!Array.isArray(c.comps)||!c.comps.length)c.comps=clone(DEF.comps);S.cfg=c}
 function applyLocal(o){
  if(o.k==='up'){const e=S.eleves[o.e.id]||{data:{}};S.eleves[o.e.id]={...e,...o.e,deleted:false}}
  else if(o.k==='del'){if(S.eleves[o.id])S.eleves[o.id].deleted=true}
@@ -338,19 +338,33 @@ function syncClassSel(){const cs=classes();if(!cs.includes(S.classe))S.classe=cs
 
 /* ═════════ Calculs ═════════ */
 const D=e=>e.data||{};
+/* Évaluations du cycle : plusieurs par classe, chacune avec un nom et une date.
+   L'éval « e1 » reprend aussi les saisies faites avant l'arrivée des évaluations multiples. */
+const ckey=(cl=S.classe)=>slug(S.annee+'_'+cl);
+const evList=(cl=S.classe)=>{const l=(S.cfg.evals||{})[ckey(cl)];return Array.isArray(l)&&l.length?l:[{id:'e1',nom:'Éval 1',date:''}]};
+const curEv=()=>{const l=evList();return l.some(x=>x.id===S.ev)?S.ev:l[l.length-1].id};
+const evObj=(id=curEv())=>evList().find(x=>x.id===id)||evList()[0];
+function EV(e,ev=curEv()){const d=D(e),x=(d.evals||{})[ev]||{};if(ev!=='e1')return x;
+ return{crawl:{...(d.crawl||{}),...(x.crawl||{})},dos:{...(d.dos||{}),...(x.dos||{})},comp:{...(d.comp||{}),...(x.comp||{})},st:'st' in x?x.st:(d.st||{}).cycle}}
+function setEv(id,path,v,ev=curEv()){setD(id,['evals',ev,...path],v);
+ if(ev==='e1'&&v==null){const legacy=path[0]==='st'?['st','cycle']:path;if(getP(D(S.eleves[id]),legacy)!=null)setD(id,legacy,null)}}
+const stC=(e,ev)=>EV(e,ev).st||null;
+const isoToday=()=>{const d=new Date();return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+const fmtD=d=>d?d.split('-').reverse().slice(0,2).join('/'):'';
+const fmtDL=d=>d?d.split('-').reverse().join('/'):'';
 const lvlCount=ok=>ok>=N-1?4:ok/N>=.75?3:ok/N>=.5?2:1;
 function asns(e,ph){const r=(D(e).asns||{})[ph]||{},st=(D(e).st||{})[ph]||null;const ok=PARCOURS.filter(s=>isOk(r[s.id])).length,done=PARCOURS.filter(s=>r[s.id]).length;
  return{r,st,ok,done,valid:!st&&ok===N,lv:done?lvlCount(ok):null}}
 const autoGrp=e=>{const a=asns(e,'debut');return!a.valid?'NN':bonNageur(a.r)?'B':'I'};
 const grp=e=>{const g=D(e).grp;return g==='N'?'I':(g&&GRP[g])?g:autoGrp(e)};
-function perf(e,nage){const t=(D(e)[nage]||{}).t;if(t==null)return null;if(t==='NT')return 1;const b=(S.cfg.bareme[nage]||{})[e.sexe];if(!b)return null;
+function perf(e,nage,ev){const t=(EV(e,ev)[nage]||{}).t;if(t==null)return null;if(t==='NT')return 1;const b=(S.cfg.bareme[nage]||{})[e.sexe];if(!b)return null;
  return t<=b[0]?4:t<=b[1]?3:t<=b[2]?2:1}
-const qual=(e,nage)=>{if(!S.cfg.qualite)return null;const q=D(e)[nage]||{};return mean(QUAL.map(([k])=>q[k]??null))};
-function bilanN(e){const p=mean(NAGES.map(([n])=>perf(e,n))),q=mean(NAGES.map(([n])=>qual(e,n))),w=S.cfg.poidsPerf/100;
+const qual=(e,nage,ev)=>{if(!S.cfg.qualite)return null;const q=EV(e,ev)[nage]||{};return mean(QUAL.map(([k])=>q[k]??null))};
+function bilanN(e,ev){const p=mean(NAGES.map(([n])=>perf(e,n,ev))),q=mean(NAGES.map(([n])=>qual(e,n,ev))),w=S.cfg.poidsPerf/100;
  const g=p==null?q:q==null?p:p*w+q*(1-w);return{p,q,g:toLv(g)}}
-function bilanNN(e){const a=asns(e,'fin').lv,c=mean(S.cfg.comps.map(k=>(D(e).comp||{})[k.id]??null)),w=S.cfg.poidsAsns/100;
+function bilanNN(e,ev){const a=asns(e,'fin').lv,c=mean(S.cfg.comps.map(k=>(EV(e,ev).comp||{})[k.id]??null)),w=S.cfg.poidsAsns/100;
  const g=a==null?c:c==null?a:a*w+c*(1-w);return{a,c,g:toLv(g)}}
-const bilan=e=>grp(e)==='NN'?bilanNN(e):bilanN(e);
+const bilan=(e,ev)=>grp(e)==='NN'?bilanNN(e,ev):bilanN(e,ev);
 const pill=(lv,txt)=>lv?`<span class="pill L${lv}">${esc(txt||LV[lv].l)}</span>`:`<span class="pill L0">${esc(txt||'—')}</span>`;
 const chip=(lv)=>lv?`<b>${LV[lv].c}</b>`:'·';
 
@@ -421,26 +435,31 @@ function vAsns(){const P=S.phase,list=eleves(),dk=slug(S.annee+'_'+S.classe);
  <p class="hint">Une case : ✓ réussi → ✗ non réussi → vide. Étapes 4 et 7 (en bleu) : ✓ réussi (V) → ✓+ réussi avec aisance (V+) → ✗ → vide. Niveaux : 0–5 non maîtrisé · 6–8 fragile · 9–10 maîtrisé · 11–12 dépassé. A/D : absent puis dispensé, exclus des %. Groupes du cycle, d'après le diagnostic : test non réussi → non-nageurs ; test réussi avec ${regleTxt()} → bons nageurs ; sinon → intermédiaires (règle modifiable dans Réglages).</p>`}
 
 /* ── Cycle ── */
+function evBar(){const l=evList(),c=curEv(),ev=evObj(c);
+ return`<div class="card" style="padding:10px 12px"><div class="bar" style="margin:0"><div class="seg" style="flex-wrap:wrap">${l.map(x=>`<button class="${x.id===c?'on':''}" data-a="ev" data-v="${esc(x.id)}">${esc(x.nom)}${x.date?` <span class="sub">· ${fmtD(x.date)}</span>`:''}</button>`).join('')}<button data-a="evAdd" title="Nouvelle évaluation">+ Éval</button></div>
+ <label class="hint" style="display:flex;gap:6px;align-items:center">Nom <input class="inp" id="evNom" value="${esc(ev.nom)}" style="width:140px"></label>
+ <label class="hint" style="display:flex;gap:6px;align-items:center">Date <input type="date" id="evD" value="${esc(ev.date||'')}"></label>
+ ${l.length>1?`<button class="btn ghost sm" data-a="evDel">Supprimer cette éval…</button>`:''}</div></div>`}
 function vCycle(){const list=eleves(),by={NN:[],I:[],B:[]};list.forEach(e=>by[grp(e)].push(e));const nn=by.NN,G=GRP[S.grp]?S.grp:'NN',nb=by[G],Q=S.cfg.qualite;
  const nxt={NN:'I',I:'B',B:'NN'},sh={NN:'non-nag.',I:'inter.',B:'bons nag.'};
  const lvBtn=(e,p,v,title)=>`<button class="lv L${v||0}" data-a="lv" data-s="${esc(e.id)}" data-p="${p.join('.')}" title="${esc(title)}">${chip(v)}</button>`;
- const tail=e=>{const st=(D(e).st||{}).cycle,b=bilan(e);
+ const tail=e=>{const st=stC(e);
   return`<td id="bl-${esc(e.id)}">${bilCell(e)}</td>
   <td><button class="ad ${st?'on':''}" data-a="st" data-s="${esc(e.id)}" data-v="cycle">${st==='absent'?'ABS':st==='dispense'?'DISP':'A/D'}</button><button class="mv" data-a="grp" data-s="${esc(e.id)}" title="Changer de groupe">→ ${sh[nxt[grp(e)]]}</button></td>`};
  let head,rows;
  if(G==='NN'){head=`<tr><th class="nm">Non-nageurs (${nn.length})</th><th>Parcours ASNS<br>fin de cycle</th>${S.cfg.comps.map(c=>`<th class="k" data-a="cinfo" data-v="${esc(c.id)}">${esc(c.nom)}</th>`).join('')}<th>Bilan</th><th></th></tr>`;
-  rows=nn.map(e=>{const a=asns(e,'fin'),d=asns(e,'debut'),st=(D(e).st||{}).cycle;
+  rows=nn.map(e=>{const a=asns(e,'fin'),d=asns(e,'debut'),st=stC(e);
    return`<tr class="${st?'off':''}"><td class="nm">${esc(fullName(e))}</td><td>${a.done?pill(a.lv,`${a.ok}/12`):`<button class="mv" data-a="goAsns">à passer</button>`}<div class="sub">diag ${d.done?d.ok+'/12':'—'}</div></td>
-   ${S.cfg.comps.map(c=>`<td>${lvBtn(e,['comp',c.id],(D(e).comp||{})[c.id],c.nom)}</td>`).join('')}${tail(e)}</tr>`}).join('')}
+   ${S.cfg.comps.map(c=>`<td>${lvBtn(e,['comp',c.id],(EV(e).comp||{})[c.id],c.nom)}</td>`).join('')}${tail(e)}</tr>`}).join('')}
  else{head=`<tr><th class="nm" rowspan="2">${GRP[G]} (${nb.length})</th>${NAGES.map(([,l])=>`<th class="grp" colspan="${Q?5:2}">${l} 25 m</th>`).join('')}<th rowspan="2">Bilan</th><th rowspan="2"></th></tr>
   <tr>${NAGES.map(()=>`<th>Temps (s)</th><th>Perf</th>${Q?QUAL.map(([,l,s])=>`<th title="${l}">${s}</th>`).join(''):''}`).join('')}</tr>`;
-  rows=nb.map(e=>{const st=(D(e).st||{}).cycle;
-   return`<tr class="${st?'off':''}"><td class="nm">${esc(fullName(e))}<small>${e.sexe||'?'}</small></td>${NAGES.map(([n])=>{const o=D(e)[n]||{},pv=perf(e,n);
+  rows=nb.map(e=>{const st=stC(e);
+   return`<tr class="${st?'off':''}"><td class="nm">${esc(fullName(e))}<small>${e.sexe||'?'}</small></td>${NAGES.map(([n])=>{const o=EV(e)[n]||{};
     return`<td><input class="tin" inputmode="decimal" id="t-${esc(e.id)}-${n}" data-s="${esc(e.id)}" data-n="${n}" value="${esc(o.t==='NT'?'':fmtT(o.t))}" placeholder="${o.t==='NT'?'NT':''}" aria-label="Temps ${n} ${esc(fullName(e))}"><br><button class="nt ${o.t==='NT'?'on':''}" data-a="nt" data-s="${esc(e.id)}" data-v="${n}" title="Non terminé">NT</button></td>
     <td id="pf-${esc(e.id)}-${n}">${perfCell(e,n)}</td>
     ${Q?QUAL.map(([k,l])=>`<td>${lvBtn(e,[n,k],o[k],l)}</td>`).join(''):''}`}).join('')}${tail(e)}</tr>`}).join('')}
  const b=S.cfg.bareme;
- return`<div class="bar"><div class="seg">${Object.keys(GRP).map(k=>`<button class="${G===k?'on':''}" data-a="grpTab" data-v="${k}">${GRP[k]} · ${by[k].length}</button>`).join('')}</div>
+ return`${evBar()}<div class="bar"><div class="seg">${Object.keys(GRP).map(k=>`<button class="${G===k?'on':''}" data-a="grpTab" data-v="${k}">${GRP[k]} · ${by[k].length}</button>`).join('')}</div>
  <div class="legend">${[1,2,3,4].map(l=>pill(l,LV[l].c+' '+LV[l].l)).join('')}</div></div>
  ${S.info?`<div class="info" data-a="info" data-v="">${S.info}</div>`:''}
  ${nb.length?`<div class="tw" id="tw"><table class="g"><thead>${head}</thead><tbody>${rows}</tbody></table></div>`:`<div class="card empty">Aucun élève dans ce groupe.</div>`}
@@ -448,29 +467,29 @@ function vCycle(){const list=eleves(),by={NN:[],I:[],B:[]};list.forEach(e=>by[gr
  `Saisis le temps en secondes (23,4 ou 1:02,5) ; NT = non terminé, compté rouge. Barème crawl F ${b.crawl.F.join(' / ')} · G ${b.crawl.G.join(' / ')} ; dos F ${b.dos.F.join(' / ')} · G ${b.dos.G.join(' / ')} (seuils V+ / V / J, au-delà R). Bilan = performance ${Q?`(${S.cfg.poidsPerf} %) + qualité de nage (${100-S.cfg.poidsPerf} %)`:'seule'}.`}
  Groupes automatiques d'après le diagnostic : test non réussi → non-nageurs ; réussi avec ${regleTxt()} → bons nageurs ; sinon intermédiaires. Le bouton → change le groupe à la main.</p>`}
 
-function perfCell(e,n){const pv=perf(e,n),t=(D(e)[n]||{}).t;return pv?`<span class="pill L${pv}" style="padding:4px 8px">${LV[pv].c}</span>`:t!=null&&!e.sexe?'<span class="sub">sexe ?</span>':'<span class="sub">—</span>'}
-function bilCell(e){const st=(D(e).st||{}).cycle,b=bilan(e);return st?`<div class="bil L0">${st==='absent'?'Absent':'Dispensé'}</div>`:b.g?`<div class="bil" style="background:${LV[b.g].bg};color:${LV[b.g].fg}"><b>${LV[b.g].c}</b><span>${LV[b.g].l}</span></div>`:'<div class="bil L0"><b>—</b><span>à évaluer</span></div>'}
+function perfCell(e,n){const pv=perf(e,n),t=(EV(e)[n]||{}).t;return pv?`<span class="pill L${pv}" style="padding:4px 8px">${LV[pv].c}</span>`:t!=null&&!e.sexe?'<span class="sub">sexe ?</span>':'<span class="sub">—</span>'}
+function bilCell(e){const st=stC(e),b=bilan(e);return st?`<div class="bil L0">${st==='absent'?'Absent':'Dispensé'}</div>`:b.g?`<div class="bil" style="background:${LV[b.g].bg};color:${LV[b.g].fg}"><b>${LV[b.g].c}</b><span>${LV[b.g].l}</span></div>`:'<div class="bil L0"><b>—</b><span>à évaluer</span></div>'}
 function refreshRow(e,n){const a=document.getElementById(`pf-${e.id}-${n}`),b=document.getElementById(`bl-${e.id}`);if(a)a.innerHTML=perfCell(e,n);if(b)b.innerHTML=bilCell(e)}
 
 /* ── Bilan ── */
-function bilanRows(list){return list.map(e=>{const g=grp(e),b=bilan(e),st=(D(e).st||{}).cycle,dg=asns(e,'debut'),fn=asns(e,'fin'),pc=perf(e,'crawl'),pd=perf(e,'dos');
- return{e,g,st,dg,fn,pc,pd,q:g!=='NN'?toLv(mean(NAGES.map(([n])=>qual(e,n)))):null,c:g==='NN'?toLv(b.c):null,b:st?null:b.g}})}
-function vBilan(){const R=bilanRows(eleves());const cnt=[1,2,3,4].map(l=>R.filter(r=>r.b===l).length),tot=cnt.reduce((a,b)=>a+b,0);
- return`<div class="card"><div class="bar" style="margin:0"><h2 style="margin-right:auto">Bilan du cycle · ${esc(S.classe)}</h2>
+function bilanRows(list){const first=evList()[0].id,cur=curEv();return list.map(e=>{const g=grp(e),b=bilan(e),st=stC(e),b0=cur!==first&&!stC(e,first)?bilan(e,first).g:null,dg=asns(e,'debut'),fn=asns(e,'fin'),pc=perf(e,'crawl'),pd=perf(e,'dos');
+ return{e,g,st,dg,fn,pc,pd,q:g!=='NN'?toLv(mean(NAGES.map(([n])=>qual(e,n)))):null,c:g==='NN'?toLv(b.c):null,b:st?null:b.g,b0}})}
+function vBilan(){const R=bilanRows(eleves()),ev=evObj(),first=evList()[0];const cnt=[1,2,3,4].map(l=>R.filter(r=>r.b===l).length),tot=cnt.reduce((a,b)=>a+b,0);
+ return`${evBar()}<div class="card"><div class="bar" style="margin:0"><h2 style="margin-right:auto">Bilan · ${esc(S.classe)} · ${esc(ev.nom)}${ev.date?` du ${fmtDL(ev.date)}`:''}</h2>
  <button class="btn ghost" data-a="csv">Exporter CSV</button><button class="btn" data-a="xlsx">Export iDoceo (XLSX)</button></div>
  ${tot?`<div class="dist">${cnt.map((n,i)=>n?`<i style="width:${n/tot*100}%;background:${LV[i+1].bg};color:${LV[i+1].fg}">${n} ${LV[i+1].c}</i>`:'').join('')}</div>`:''}
  <p class="hint">${R.filter(r=>r.g==='B').length} bons nageurs · ${R.filter(r=>r.g==='I').length} intermédiaires · ${R.filter(r=>r.g==='NN').length} non-nageurs · ${R.filter(r=>r.fn.valid||r.dg.valid).length} ASNS validées · ${R.length-tot} sans bilan</p></div>
- <div class="tw" id="tw"><table class="g"><thead><tr><th class="nm">Élève</th><th>Sexe</th><th>Groupe</th><th>ASNS diag</th><th>ASNS fin</th><th>Crawl</th><th>Dos</th><th>Qualité</th><th>Compétences</th><th>Bilan cycle</th></tr></thead>
+ <div class="tw" id="tw"><table class="g"><thead><tr><th class="nm">Élève</th><th>Sexe</th><th>Groupe</th><th>ASNS diag</th><th>ASNS fin</th><th>Crawl</th><th>Dos</th><th>Qualité</th><th>Compétences</th><th>Bilan ${esc(ev.nom)}</th>${ev.id!==first.id?`<th>Évolution depuis<br>${esc(first.nom)}</th>`:''}</tr></thead>
  <tbody>${R.map(r=>`<tr class="${r.st?'off':''}"><td class="nm">${esc(fullName(r.e))}</td><td>${r.e.sexe||'?'}</td><td>${GRP1[r.g]}</td>
  <td>${r.dg.st?r.dg.st:r.dg.done?pill(r.dg.lv,r.dg.ok+'/12'):'—'}</td><td>${r.fn.st?r.fn.st:r.fn.done?pill(r.fn.lv,r.fn.ok+'/12'):'—'}</td>
- <td>${r.pc?pill(r.pc,LV[r.pc].c+' · '+fmtT(D(r.e).crawl.t)):'—'}</td><td>${r.pd?pill(r.pd,LV[r.pd].c+' · '+fmtT(D(r.e).dos.t)):'—'}</td>
- <td>${r.q?pill(r.q,LV[r.q].c):'—'}</td><td>${r.c?pill(r.c,LV[r.c].c):'—'}</td><td>${r.st?`<span class="pill L0">${r.st}</span>`:pill(r.b,r.b?LV[r.b].c+' '+LV[r.b].l:'—')}</td></tr>`).join('')}</tbody></table></div>`}
-function exportRows(){const R=bilanRows(eleves());const L=v=>v?LV[v].c:'';
- return[['Élève','Classe','Sexe','Groupe','ASNS diag /12','ASNS fin /12','Crawl 25 m (s)','Crawl perf','Dos 25 m (s)','Dos perf','Qualité de nage','Compétences','Bilan cycle','Bilan (1-4)'],
- ...R.map(r=>[fullName(r.e),r.e.classe,r.e.sexe,GRP1[r.g],r.dg.st||(r.dg.done?r.dg.ok:''),r.fn.st||(r.fn.done?r.fn.ok:''),
- fmtT((D(r.e).crawl||{}).t),L(r.pc),fmtT((D(r.e).dos||{}).t),L(r.pd),L(r.q),L(r.c),r.st?(r.st==='absent'?'ABS':'DISP'):L(r.b),r.st?'':(r.b||'')])]}
+ <td>${r.pc?pill(r.pc,LV[r.pc].c+' · '+fmtT(EV(r.e).crawl.t)):'—'}</td><td>${r.pd?pill(r.pd,LV[r.pd].c+' · '+fmtT(EV(r.e).dos.t)):'—'}</td>
+ <td>${r.q?pill(r.q,LV[r.q].c):'—'}</td><td>${r.c?pill(r.c,LV[r.c].c):'—'}</td><td>${r.st?`<span class="pill L0">${r.st}</span>`:pill(r.b,r.b?LV[r.b].c+' '+LV[r.b].l:'—')}</td>${ev.id!==first.id?`<td>${r.b0&&r.b?`${pill(r.b0,LV[r.b0].c)} → ${pill(r.b,LV[r.b].c)}${r.b>r.b0?' <b style="color:var(--l3)">↗</b>':r.b<r.b0?' <b style="color:var(--l1)">↘</b>':''}`:'—'}</td>`:''}</tr>`).join('')}</tbody></table></div>`}
+function exportRows(){const R=bilanRows(eleves()),ev=evObj();const L=v=>v?LV[v].c:'';
+ return[['Élève','Classe','Évaluation','Date','Sexe','Groupe','ASNS diag /12','ASNS fin /12','Crawl 25 m (s)','Crawl perf','Dos 25 m (s)','Dos perf','Qualité de nage','Compétences','Bilan cycle','Bilan (1-4)'],
+ ...R.map(r=>[fullName(r.e),r.e.classe,ev.nom,fmtDL(ev.date),r.e.sexe,GRP1[r.g],r.dg.st||(r.dg.done?r.dg.ok:''),r.fn.st||(r.fn.done?r.fn.ok:''),
+ fmtT((EV(r.e).crawl||{}).t),L(r.pc),fmtT((EV(r.e).dos||{}).t),L(r.pd),L(r.q),L(r.c),r.st?(r.st==='absent'?'ABS':'DISP'):L(r.b),r.st?'':(r.b||'')])]}
 function dl(name,blob){if(S.mode==='demo')return toast("Dans la démo, les exports sont bloqués : ils marcheront sur la version Railway.");const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
-const fname=()=>`Natation_${slug(S.classe)}_${slug(S.annee)}`;
+const fname=()=>`Natation_${slug(S.classe)}_${slug(evObj().nom)}_${slug(S.annee)}`;
 function exportCsv(){const csv=exportRows().map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(';')).join('\n');dl(fname()+'.csv',new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8'}))}
 function loadScript(src){return new Promise((ok,ko)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=ko;document.head.appendChild(s)})}
 async function exportXlsx(){try{if(!window.XLSX)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js')}catch(e){return toast("Le module Excel n'a pas pu se charger : vérifie la connexion.")}
@@ -515,7 +534,7 @@ function vCfg(){const c=S.cfg;
 function modal(html){$('#modal').innerHTML=html?`<div class="ov" data-a="mClose"><div class="mo" role="dialog" aria-modal="true">${html}</div></div>`:'';const f=$('#modal input');if(f)f.focus()}
 function confirmBox(title,txt,label,fn,typed){modal(`<h3>${esc(title)}</h3><p class="hint">${esc(txt)}</p>${typed?`<input id="mTyped" class="inp" style="width:100%" placeholder="${esc(typed)}">`:''}
  <div class="act"><button class="btn ghost" data-a="mClose">Annuler</button><button class="btn red" id="mOk">${esc(label)}</button></div>`);
- $('#mOk').onclick=()=>{if(typed&&$('#mTyped').value.trim()!==typed)return toast('Retape exactement : '+typed);modal('');fn(typed?$('#mTyped').value.trim():undefined)}}
+ $('#mOk').onclick=()=>{const val=typed?$('#mTyped').value.trim():undefined;if(typed&&val!==typed)return toast('Retape exactement : '+typed);modal('');fn(val)}}
 let popT=null;
 function openPop(btn){const r=btn.getBoundingClientRect();popT={id:btn.dataset.s,p:btn.dataset.p.split('.')};const pop=$('#pop');
  pop.innerHTML=[1,2,3,4].map(l=>`<button data-a="pick" data-v="${l}" style="background:${LV[l].bg};color:${LV[l].fg}">${LV[l].c}</button>`).join('')+`<button class="x" data-a="pick" data-v="0" aria-label="Effacer">✕</button>`;
@@ -533,13 +552,18 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!
  case'cinfo':{const c=S.cfg.comps.find(x=>x.id===v);S.info=c?`<b>${esc(c.nom)}</b><ul>${c.niv.map((t,i)=>`<li>${pill(i+1,LV[i+1].c)} ${esc(t)}</li>`).join('')}</ul>`:null;break}
  case'cell':{const ph=S.phase,k=el.dataset.p,cur=asns(E,ph).r[k],nx=DBL.includes(k)?(cur==='ok'?'okp':cur==='okp'?'no':cur==='no'?null:'ok'):(cur==='ok'?'no':cur==='no'?null:'ok');setD(s,['asns',ph,el.dataset.p],nx);if((D(E).st||{})[ph])setD(s,['st',ph],null);break}
  case'allok':{const o={};PARCOURS.forEach(x=>o[x.id]='ok');setD(s,['asns',S.phase],o);break}
- case'st':{const cur=(D(E).st||{})[v];setD(s,['st',v],!cur?'absent':cur==='absent'?'dispense':null);break}
+ case'st':{if(v==='cycle'){const cur=stC(E);setEv(s,['st'],!cur?'absent':cur==='absent'?'dispense':null);break}
+  const cur=(D(E).st||{})[v];setD(s,['st',v],!cur?'absent':cur==='absent'?'dispense':null);break}
  case'grpTab':S.grp=v;S.info=null;break;
  case'grp':{const nx={NN:'I',I:'B',B:'NN'}[grp(E)];setD(s,['grp'],nx===autoGrp(E)?null:nx);toast(`${fullName(E)} → ${GRP[nx].toLowerCase()}`);break}
  case'goAsns':S.tab='asns';S.phase='fin';ls.set('nat-tab','asns');break;
  case'lv':openPop(el);return;
- case'pick':{if(popT){setD(popT.id,popT.p,+v||null)}closePop();break}
- case'nt':{const cur=(D(E)[v]||{}).t;setD(s,[v,'t'],cur==='NT'?null:'NT');break}
+ case'pick':{if(popT){setEv(popT.id,popT.p,+v||null)}closePop();break}
+ case'nt':{const cur=(EV(E)[v]||{}).t;setEv(s,[v,'t'],cur==='NT'?null:'NT');break}
+ case'ev':S.ev=v;break;
+ case'evAdd':{const l=clone(evList());let n=l.length+1;while(l.some(x=>x.id==='e'+n))n++;const id='e'+n;l.push({id,nom:'Éval '+(l.length+1),date:isoToday()});
+  setCfg(['evals',ckey()],l);S.ev=id;toast(`Nouvelle évaluation créée pour ${S.classe}`);break}
+ case'evDel':{const ev=evObj();confirmBox(`Supprimer « ${ev.nom} » ?`,`L'onglet disparaît pour toute l'équipe et ses résultats ne seront plus affichés. Tape le nom de l'éval pour confirmer.`,'Supprimer',()=>{setCfg(['evals',ckey()],evList().filter(x=>x.id!==ev.id));S.ev=null;render()},ev.nom);return}
  case'sexe':op({k:'up',e:{id:E.id,annee:E.annee,classe:E.classe,nom:E.nom,prenom:E.prenom,sexe:E.sexe===v?'':v}});break;
  case'rmEl':confirmBox('Retirer '+fullName(E)+' ?','Ses résultats seront effacés pour toute l\'équipe.','Retirer',()=>{op({k:'del',id:s});render()});return;
  case'rmCl':confirmBox('Supprimer la classe '+S.classe+' ?','Tous ses élèves et leurs résultats seront effacés pour toute l\'équipe. Tape le nom de la classe pour confirmer.','Supprimer',()=>{eleves().forEach(x=>op({k:'del',id:x.id}));S.classe='';render()},S.classe);return;
@@ -574,9 +598,10 @@ document.addEventListener('input',e=>{const t=e.target;
 document.addEventListener('change',e=>{const t=e.target;
  if(t.id==='anSel'){S.annee=t.value;ls.set('nat-annee-'+S.etab.id,S.annee);S.classe='';render()}
  else if(t.id==='clSel'){S.classe=t.value;ls.set('nat-classe',S.classe);render()}
+ else if(t.id==='evNom'||t.id==='evD'){const l=clone(evList()),x=l.find(y=>y.id===curEv());if(t.id==='evNom')x.nom=t.value.trim().slice(0,30)||x.nom;else x.date=t.value;setCfg(['evals',ckey()],l);render()}
  else if(t.id==='evDate'){setCfg(['dates',t.dataset.k,S.phase],t.value||null)}
  else if(t.classList.contains('tin')){const v=parseT(t.value);if(v===undefined){t.classList.add('bad');toast('Temps non reconnu : écris 23,4 ou 1:02,5');return}
-  t.classList.remove('bad');setD(t.dataset.s,[t.dataset.n,'t'],v);if(v!=null)t.value=fmtT(v);refreshRow(S.eleves[t.dataset.s],t.dataset.n)}
+  t.classList.remove('bad');setEv(t.dataset.s,[t.dataset.n,'t'],v);if(v!=null)t.value=fmtT(v);refreshRow(S.eleves[t.dataset.s],t.dataset.n)}
  else if(t.id==='impF'&&t.files&&t.files[0]){const r=new FileReader();r.onload=()=>{imp.txt=String(r.result);render()};r.readAsText(t.files[0],'utf-8');t.value=''}
  else if(t.classList.contains('cfgT')){const v=parseT(t.value);if(typeof v!=='number'){toast('Seuil invalide');render();return}
   const arr=clone(S.cfg.bareme[t.dataset.n][t.dataset.x]);arr[+t.dataset.i]=v;if(!(arr[0]<=arr[1]&&arr[1]<=arr[2]))toast('Attention : les seuils doivent aller croissant (V+ ≤ V ≤ J).');
@@ -601,6 +626,11 @@ function seedDemo(){S.eleves={};S.cfgSrv={};const an=defYear();
   else if(i%2===0){data.comp={c1:[3,2,2,3][i%4],c2:[3,2,1,3][i%4],c3:[2,2,1,3][i%4],c4:[2,1,1,3][i%4],c5:[2,2,1,2][i%4]};const f={};PARCOURS.forEach((s,j)=>f[s.id]=j<Math.min(12,ok+2)?'ok':'no');data.asns.fin=f}
   S.eleves[id]={id,annee:an,classe:'6e A',nom,prenom,sexe,data}});
  ['BOUCHET Romane F','KAPUA Liam G','THOMAS Zoé F','NAISSELINE Enzo G','LAMBERT Clara F','OUNOU Tom G'].forEach((l,i)=>{const [nom,prenom,sexe]=l.split(' ');S.eleves['dmb'+i]={id:'dmb'+i,annee:an,classe:'6e B',nom,prenom,sexe,data:{}}});
+ const d0=new Date(),iso=x=>`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`,d1=new Date(d0-21*864e5);
+ S.cfgSrv={evals:{[slug(an+'_6e A')]:[{id:'e1',nom:'Éval 1',date:iso(d1)},{id:'e2',nom:'Éval 2',date:iso(d0)}]}};
+ [0,1,2,3,10,13].forEach(i=>{const e=S.eleves['demo'+i],c=e.data.crawl,d=e.data.dos;if(!c)return;
+  e.data.evals={e2:{crawl:{t:Math.round((c.t-1.6)*10)/10,eq:Math.min(4,c.eq+1),resp:Math.min(4,c.resp+1),prop:c.prop},dos:{t:d.t==='NT'?31.5:Math.round((d.t-1.2)*10)/10,eq:d.eq,resp:Math.min(4,d.resp+1),prop:Math.min(4,d.prop+1)}}}});
+ [5,7,11].forEach(i=>{const e=S.eleves['demo'+i],k=e.data.comp||{c1:1,c2:1,c3:1,c4:1,c5:1};e.data.evals={e2:{comp:Object.fromEntries(Object.entries(k).map(([a,v])=>[a,Math.min(4,v+1)]))}}});
  S.classe='6e A';S.queue=[];saveCache()}
 
 boot();
