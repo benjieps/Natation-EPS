@@ -185,7 +185,7 @@ async function api(req, res, url) {
 
 // ─── Fichiers : public/ ou racine (dépôt « à plat » toléré) ───
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.png': 'image/png' };
-const PUBLIC = ['index.html', 'manifest.webmanifest', 'icon.svg'];
+const PUBLIC = ['index.html', 'manifest.webmanifest', 'icon.svg', 'apple-touch-icon.png', 'apple-touch-icon-precomposed.png', 'icon-192.png', 'icon-512.png'];
 function file(res, name) {
   for (const dir of [path.join(__dirname, 'public'), __dirname]) {
     const f = path.join(dir, name);
@@ -202,6 +202,8 @@ http.createServer(async (req, res) => {
   try {
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
     const name = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
+    if (name === 'apple-touch-icon-precomposed.png') return file(res, 'apple-touch-icon.png');
+    if (name === 'favicon.ico') return file(res, 'icon-192.png');
     return file(res, PUBLIC.includes(name) ? name : 'index.html');
   } catch (e) {
     console.error(e);
